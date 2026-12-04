@@ -95,7 +95,7 @@ body.nophoto .stage{background:transparent;touch-action:auto}
 body:not(.nophoto) .guide{display:none}
 .guide{display:flex;flex-direction:column;align-items:center;gap:12px;padding:6px 0 4px;text-align:center}
 .gviz{width:100%;max-width:520px}.gviz svg{display:block;width:100%;height:auto}
-.gcap{margin:0;min-height:3.2em;display:flex;flex-direction:column;gap:2px}.gcap b{font:600 22px "Barlow Condensed",Barlow,sans-serif}.gcap span{color:var(--mute);font-size:15px}
+.gcap{margin:0}.gcap b{font:600 22px "Barlow Condensed",Barlow,sans-serif}
 .gdots{display:flex;gap:4px}.gdots button{min-height:32px;width:32px;padding:0;border:0;background:transparent;justify-content:center}
 .gdots button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--line)}.gdots button[aria-current=true]::before{background:var(--acc)}
 .gact{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:100%}.gact .file{min-height:48px;font-size:16px;padding:0 16px;justify-content:center;white-space:nowrap}
@@ -105,14 +105,14 @@ body:not(.nophoto) .guide{display:none}
 body.touch .gact .file{flex:1 1 140px}
 /* guidance sketches: base styles are the final state; keyframes start from the "wrong" state */
 .gviz .v{display:none}.gviz .v.on{display:inline}
-.gviz .an{transform-box:view-box;transform-origin:160px 100px;animation-duration:1.8s;animation-timing-function:ease-in-out;animation-fill-mode:both}
+.gviz .an{transform-box:view-box;transform-origin:160px 100px;animation-duration:2.6s;animation-timing-function:ease-in-out;animation-fill-mode:both}
 .v1.on .finder{animation-name:g-finder}@keyframes g-finder{0%,22%{transform:translate(78px,-4px) scale(.72)}62%,100%{transform:none}}
 .v2.on .wallg{animation-name:g-face}@keyframes g-face{0%,22%{transform:skewY(-13deg) scaleX(.62)}62%,100%{transform:none}}
-.v3.on .hole{animation:g-pop .2s ease-out both;animation-delay:calc(var(--d) * 30ms + .15s)}@keyframes g-pop{from{opacity:0;transform:scale(.2)}}
+.v3.on .hole{animation:g-pop .3s ease-out both;animation-delay:calc(var(--d) * 45ms + .22s)}@keyframes g-pop{from{opacity:0;transform:scale(.2)}}
 .v3 .hole{transform-box:fill-box;transform-origin:center}
-.v3.on .gl{animation:g-fade .3s ease-out 1s both}@keyframes g-fade{from{opacity:0}}
+.v3.on .gl{animation:g-fade .45s ease-out 1.45s both}@keyframes g-fade{from{opacity:0}}
 .v4.on .rope{animation-name:g-out}@keyframes g-out{0%,25%{transform:none}70%,100%{transform:translateX(-330px)}}
-.v.on .ok{animation:g-ok .2s ease-out 1.35s both}@keyframes g-ok{from{opacity:0;transform:scale(.4)}}
+.v.on .ok{animation:g-ok .3s ease-out 1.95s both}@keyframes g-ok{from{opacity:0;transform:scale(.4)}}
 .ok{transform-box:fill-box;transform-origin:center}
 @media(prefers-reduced-motion:reduce){.gviz *{animation:none!important}}
 /* problems with the grid, shown over the photo in user mode */
@@ -174,7 +174,7 @@ body.sheet-open .toast{bottom:calc(var(--sheet-h,220px) + 12px)}
     <div class="stage" id="stage">
       <div class="guide" id="guide">
         <div class="gviz" id="gviz" aria-hidden="true"></div>
-        <p class="gcap" aria-live="polite"><b id="gTitle"></b><span id="gText"></span></p>
+        <p class="gcap" aria-live="polite"><b id="gTitle"></b></p>
         <div class="gdots" id="gdots" role="group" aria-label="Conseils photo"></div>
         <div class="gact">
           <label class="file pri cam">Prendre une photo<input id="fileCam" type="file" accept="image/*" capture="environment"></label>

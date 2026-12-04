@@ -142,11 +142,11 @@ function buildGuide() {
 let tipI = 0, tipT = null;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function showTip(i) {
-  tipI = i; $('gTitle').textContent = TIPS[i][0]; $('gText').textContent = TIPS[i][1];
+  tipI = i; $('gTitle').textContent = TIPS[i][0];
   $('gviz').querySelectorAll('.v').forEach((g, k) => g.classList.toggle('on', k === i));
   [...$('gdots').children].forEach((b, k) => b.setAttribute('aria-current', k === i));
 }
-function restartGuide() { clearInterval(tipT); tipT = calm() ? null : setInterval(() => showTip((tipI + 1) % TIPS.length), 2100); }
+function restartGuide() { clearInterval(tipT); tipT = calm() ? null : setInterval(() => showTip((tipI + 1) % TIPS.length), 3000); }
 // touch screens: a coarse pointer, or touch without hover (some browsers report neither query reliably)
 if (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches)) document.body.classList.add('touch');
 function startGuide() { if (!$('gviz').firstChild) buildGuide(); showTip(0); restartGuide(); }
