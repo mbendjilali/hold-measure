@@ -139,6 +139,7 @@ function autoDetect(undoable = true) {
   S.holds = hs; S.sel = -1;
   renderAll(); toast(hs.length + (hs.length > 1 ? ' prises trouvées' : ' prise trouvée') + (dropped ? `, ${dropped} bord${dropped > 1 ? 's' : ''} de panneau ou surface${dropped > 1 ? 's' : ''} ignoré${dropped > 1 ? 's' : ''}` : ''));
 }
+const CUT_GREY = '#8f8a82', holdCol = hd => hd.edge ? CUT_GREY : hd.color; // holds cut by the photo edge are shown in grey
 const sizeKey = hd => !hd.r || !hd.r.tpl ? 1e9 : hd.r.tpl.monster ? 1e8 + hd.r.length : hd.r.tpl.size * 1000 + hd.r.length;
 const sizeText = hd => { const t = hd.r && hd.r.tpl; if (!t) return '—'; return t.monster ? 'monstre' : (hd.edge ? '≥' : '') + t.size; };
 function sortedHolds() { return S.holds.map((hd, k) => [hd, k]).sort((p, q) => (p[0].edge - q[0].edge) || (sizeKey(p[0]) - sizeKey(q[0]))); }
@@ -208,8 +209,11 @@ function renderMasks() {
   if (!$('showMask').checked) return;
   const id = x.createImageData(S.w, S.h), d = id.data;
   S.holds.forEach((hd, k) => {
-    const c = hd.color, R = parseInt(c.slice(1, 3), 16), G = parseInt(c.slice(3, 5), 16), B = parseInt(c.slice(5, 7), 16), a = k === S.sel ? 150 : dimmed(hd) ? 25 : 95;
-    for (let y = hd.bb.y0; y <= hd.bb.y1; y++) for (let xx = hd.bb.x0; xx <= hd.bb.x1; xx++) { const p = y * S.w + xx; if (hd.mask[p]) { d[4 * p] = R; d[4 * p + 1] = G; d[4 * p + 2] = B; d[4 * p + 3] = a; } }
+    const c = holdCol(hd), R = parseInt(c.slice(1, 3), 16), G = parseInt(c.slice(3, 5), 16), B = parseInt(c.slice(5, 7), 16), a = dimmed(hd) && k !== S.sel ? 25 : hd.edge ? (k === S.sel ? 200 : 175) : k === S.sel ? 150 : 95;
+    const src = S.img.data, grey = hd.edge && !(dimmed(hd) && k !== S.sel); // cut holds: the photo itself in black and white
+    for (let y = hd.bb.y0; y <= hd.bb.y1; y++) for (let xx = hd.bb.x0; xx <= hd.bb.x1; xx++) { const p = y * S.w + xx; if (!hd.mask[p]) continue;
+      if (grey) { const q = 4 * p, l = 0.299 * src[q] + 0.587 * src[q + 1] + 0.114 * src[q + 2]; d[q] = d[q + 1] = d[q + 2] = l * 0.8 + 30; d[q + 3] = 245; }
+      else { d[4 * p] = R; d[4 * p + 1] = G; d[4 * p + 2] = B; d[4 * p + 3] = a; } }
   });
   x.putImageData(id, 0, 0);
 }
@@ -246,7 +250,7 @@ function photoOverlay(x, u) {
   }
   S.holds.forEach((hd, k) => {
     if (!hd.r || (dimmed(hd) && k !== S.sel)) return; const [A, B, C, D] = hd.r.img, sel = k === S.sel;
-    segs(x, A, B, C, D, hd.color, (sel ? 3.5 : 2.5) * u, u);
+    segs(x, A, B, C, D, holdCol(hd), (sel ? 3.5 : 2.5) * u, u);
     holdLabels(x, A, B, C, D, hd, u);
   });
   // selected hold outline while editing or when its panel is open, so it is easy to find
@@ -267,7 +271,7 @@ function rectOverlay(x, u) {
     x.stroke(); }
   S.holds.forEach((hd, n) => {
     if (!hd.r || hd.plane !== S.rplane) return; const r = hd.r;
-    segs(x, Tm(...r.A), Tm(...r.B), Tm(...r.C), Tm(...r.D), hd.color, (n === S.sel ? 3.5 : 2.5) * u, u);
+    segs(x, Tm(...r.A), Tm(...r.B), Tm(...r.C), Tm(...r.D), holdCol(hd), (n === S.sel ? 3.5 : 2.5) * u, u);
     holdLabels(x, Tm(...r.A), Tm(...r.B), Tm(...r.C), Tm(...r.D), hd, u);
   });
 }
@@ -341,11 +345,11 @@ function warpRect() {
   if (cImg.width !== W || cImg.height !== H) { for (const c of [cImg, cMask]) { c.width = W; c.height = H; } setAspect(W, H); }
   const owner = new Int16Array(S.w * S.h).fill(-1); S.holds.forEach((hd, i) => { if (hd.plane !== S.rplane) return; const b = hd.bb; for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (hd.mask[y * S.w + x]) owner[y * S.w + x] = i; });
   const xi = cImg.getContext('2d'), xm = cMask.getContext('2d'), im = xi.createImageData(W, H), mm = xm.createImageData(W, H), d = im.data, md = mm.data, s = S.img.data, reg = pl.region, showM = $('showMask').checked;
-  const rgb = S.holds.map(hd => [1, 3, 5].map(j => parseInt(hd.color.slice(j, j + 2), 16)));
+  const rgb = S.holds.map(hd => [1, 3, 5].map(j => parseInt(holdCol(hd).slice(j, j + 2), 16)));
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const [uf, vf] = G.toImg(X0 + (i + 0.5) / k, Y0 + (j + 0.5) / k), u = uf | 0, v = vf | 0, o = 4 * (j * W + i);
     if (u >= 0 && v >= 0 && u < S.w && v < S.h) { const p = v * S.w + u, q = 4 * p, inside = !reg || reg[p]; d[o] = s[q]; d[o + 1] = s[q + 1]; d[o + 2] = s[q + 2]; d[o + 3] = inside ? 255 : 70;
-      const h = owner[p]; if (showM && h >= 0) { md[o] = rgb[h][0]; md[o + 1] = rgb[h][1]; md[o + 2] = rgb[h][2]; md[o + 3] = h === S.sel ? 150 : 95; } }
+      const h = owner[p]; if (showM && h >= 0) { if (S.holds[h].edge) { const l = 0.299 * s[q] + 0.587 * s[q + 1] + 0.114 * s[q + 2]; md[o] = md[o + 1] = md[o + 2] = l * 0.8 + 30; md[o + 3] = 245; } else { md[o] = rgb[h][0]; md[o + 1] = rgb[h][1]; md[o + 2] = rgb[h][2]; md[o + 3] = h === S.sel ? 150 : 95; } } }
   }
   xi.clearRect(0, 0, W, H); xi.putImageData(im, 0, 0); xm.clearRect(0, 0, W, H); xm.putImageData(mm, 0, 0);
 }
@@ -420,7 +424,7 @@ function zoomTo(hd) {
 const toStage = () => $('stage').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
 function renderSheet() {
   const sh = $('sheet'), td = S.touchDraw, hd = S.holds[S.sel], show = !S.rect && !S.editing && (td || hd);
-  sh.hidden = !show; document.body.classList.toggle('sheet-open', !!show); if (!show) return;
+  sh.hidden = !show; document.body.classList.toggle('sheet-open', !!show); sh.classList.toggle('is-cut', !!(show && !td && hd && hd.edge)); if (!show) return;
   requestAnimationFrame(() => document.body.style.setProperty('--sheet-h', sh.offsetHeight + 'px'));
   if (td) {
     sh.innerHTML = `<div class="grab" aria-hidden="true"></div><div class="sh-head"><b>${td.mode === 'add' ? 'Nouvelle prise' : 'Redessiner ' + esc(hd ? hd.name : '')}</b><button class="x" data-sh="cancel" aria-label="Annuler">✕</button></div>
@@ -429,7 +433,7 @@ function renderSheet() {
     return;
   }
   const r = hd.r, t = r && r.tpl, ge = hd.edge ? '≥ ' : '';
-  sh.innerHTML = `<div class="grab" aria-hidden="true"></div><div class="sh-head"><span class="sw" style="background:${hd.color}"></span><b>${esc(hd.name)}</b><button class="x" data-sh="close" aria-label="Fermer">✕</button></div>
+  sh.innerHTML = `<div class="grab" aria-hidden="true"></div><div class="sh-head"><span class="sw" style="background:${holdCol(hd)}"></span><b>${esc(hd.name)}</b><button class="x" data-sh="close" aria-label="Fermer">✕</button></div>
     ${r ? `<div class="sh-main"><div class="sh-size"><span>Taille</span><b>${t && t.monster ? 'Monstre' : esc(sizeText(hd))}</b></div>
     <div class="sh-dims"><span>Longueur <b>${ge}${fr1(r.length)} cm</b></span><span>Largeur <b>${ge}${fr1(r.width)} cm</b></span></div></div>
     <p class="sh-why">${t ? (t.monster ? 'Plus de 130 cm : sur devis.' : `Calibre ${t.cal} d’après la longueur${t.zone ? `, +${t.zone} pour la largeur (zone ${t.zone === 1 ? 'orange' : 'verte'})` : ''}.`) : ''}</p>
