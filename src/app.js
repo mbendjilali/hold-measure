@@ -213,7 +213,7 @@ function renderMasks() {
   });
   x.putImageData(id, 0, 0);
 }
-const gridOn = () => !$('tester').checked || $('showGrid').checked;
+const gridOn = () => $('showGrid').checked;
 function drawOverlay() {
   const r = stageR(); if (!r.width) return; const dpr = window.devicePixelRatio || 1;
   const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr); if (cDraw.width !== W || cDraw.height !== H) { cDraw.width = W; cDraw.height = H; }
@@ -323,7 +323,7 @@ function renderList() {
     sortedHolds().map(([hd, k], i, all) => { const r = hd.r, t = r && r.tpl, first = hd.edge && (i === 0 || !all[i - 1][0].edge); return `${first ? `<tr class="cutsep"><td colspan="${T ? 8 : 5}">Coupées par le bord : mesures minimales</td></tr>` : ''}<tr data-k="${k}" class="${[k === S.sel ? 'sel' : '', hd.edge ? 'cutrow' : ''].join(' ')}"><td><span class="sw" style="background:${hd.color}"></span>${esc(hd.name)}${multi && hd.plane >= 0 ? ` <span class="pl" style="background:${PCOL[hd.plane % PCOL.length]}">${hd.plane + 1}</span>` : ''}</td>${
       r ? `<td title="${t ? (t.monster ? 'Plus de 130 cm : sur devis' : `calibre ${t.cal} d’après la longueur${t.zone ? `, +${t.zone} pour la largeur (zone ${t.zone === 1 ? 'orange' : 'verte'})` : ''}`) : ''}"><b>${sizeText(hd)}</b>${T && t && !t.monster && t.zone ? ` <span class="mute">(${t.cal}+${t.zone})</span>` : ''}</td><td>${hd.edge ? '≥' : ''}${fr1(r.length)}</td><td>${hd.edge ? '≥' : ''}${fr1(r.width)}</td>${T ? `<td>${fr1(-r.angle)}°</td><td title="≈ +${fr(r.infl, 2)} cm par cm d’épaisseur">${r.view.toFixed(0)}°</td><td>${fr1(r.cx)} ; ${fr1(r.cy)}</td>` : ''}` : `<td colspan="${T ? 6 : 3}">pas de plan de mur ici</td>`}<td class="edit"><button data-del="${k}" aria-label="Supprimer ${esc(hd.name)}">✕</button></td></tr>`; }).join('')
   }</tbody></table></div><div class="hint">Classées de la plus petite à la plus grande taille de gabarit (gabarit de calibrage Mistigrip : calibre d’après la longueur, plus 1 ou 2 quand la largeur atteint la zone orange ou verte). Longueur = trait plein, largeur = pointillés, en cm.${T ? ` Angle de AB ; centre = milieu de AB${multi ? ', dans son plan' : ''}. Vue = angle de vue au niveau de la prise.` : ''} Les prises coupées par le bord de la photo ou d’un panneau sont grisées en fin de liste : leurs tailles sont des minimums.</div>`;
-  $('list').innerHTML = isTouch() ? `<details id="listFold"${open ? ' open' : ''}><summary>Liste détaillée</summary>${table}</details>` : table;
+  $('list').innerHTML = isTouch() ? `<details id="listFold"${open ? ' open' : ''}><summary><span>Liste détaillée (${S.holds.length})</span><span class="chev" aria-hidden="true"></span></summary>${table}</details>` : table;
   const d = $('listFold'); if (d) d.ontoggle = () => { S.listOpen = d.open; };
 }
 // ---------- rectified view: the same stage, flattened onto one wall plane ----------
@@ -423,15 +423,15 @@ function renderSheet() {
   sh.hidden = !show; document.body.classList.toggle('sheet-open', !!show); if (!show) return;
   requestAnimationFrame(() => document.body.style.setProperty('--sheet-h', sh.offsetHeight + 'px'));
   if (td) {
-    sh.innerHTML = `<div class="sh-head"><b>${td.mode === 'add' ? 'Nouvelle prise' : 'Redessiner ' + esc(hd ? hd.name : '')}</b><button class="x" data-sh="cancel" aria-label="Annuler">✕</button></div>
+    sh.innerHTML = `<div class="grab" aria-hidden="true"></div><div class="sh-head"><b>${td.mode === 'add' ? 'Nouvelle prise' : 'Redessiner ' + esc(hd ? hd.name : '')}</b><button class="x" data-sh="cancel" aria-label="Annuler">✕</button></div>
       <p class="sh-why">Entourez la prise du doigt, sans lever le doigt. Pas besoin d’être précis : le contour s’ajuste au bord de la prise. Deux doigts pour zoomer.</p>
       <div class="sh-act"><button data-sh="cancel">Annuler</button></div>`;
     return;
   }
   const r = hd.r, t = r && r.tpl, ge = hd.edge ? '≥ ' : '';
-  sh.innerHTML = `<div class="sh-head"><span class="sw" style="background:${hd.color}"></span><b>${esc(hd.name)}</b><button class="x" data-sh="close" aria-label="Fermer">✕</button></div>
-    ${r ? `<div class="sh-size"><span>Taille</span><b>${t && t.monster ? 'Monstre' : esc(sizeText(hd))}</b></div>
-    <div class="sh-dims"><span>Longueur <b>${ge}${fr1(r.length)} cm</b></span><span>Largeur <b>${ge}${fr1(r.width)} cm</b></span></div>
+  sh.innerHTML = `<div class="grab" aria-hidden="true"></div><div class="sh-head"><span class="sw" style="background:${hd.color}"></span><b>${esc(hd.name)}</b><button class="x" data-sh="close" aria-label="Fermer">✕</button></div>
+    ${r ? `<div class="sh-main"><div class="sh-size"><span>Taille</span><b>${t && t.monster ? 'Monstre' : esc(sizeText(hd))}</b></div>
+    <div class="sh-dims"><span>Longueur <b>${ge}${fr1(r.length)} cm</b></span><span>Largeur <b>${ge}${fr1(r.width)} cm</b></span></div></div>
     <p class="sh-why">${t ? (t.monster ? 'Plus de 130 cm : sur devis.' : `Calibre ${t.cal} d’après la longueur${t.zone ? `, +${t.zone} pour la largeur (zone ${t.zone === 1 ? 'orange' : 'verte'})` : ''}.`) : ''}</p>
     ${hd.edge ? '<p class="sh-warn">Prise coupée par le bord de la photo : ces mesures sont des minimums. Reprenez la photo avec toute la prise.</p>' : ''}` : '<p class="sh-why">Cette prise est en dehors du mur mesuré.</p>'}
     <div class="sh-act"><button data-sh="redraw">Redessiner</button><button data-sh="del" class="danger">Supprimer</button></div>`;
@@ -458,13 +458,28 @@ function touchClose() {
   S.touchDraw = null; renderAll();
   toast(res && res.snapped ? 'Contour ajusté au bord de la prise' : 'Pas de bord net : contour gardé tel que tracé', { label: 'Annuler', fn: undo });
 }
-$('sheet').addEventListener('click', e => {
-  const a = e.target.closest('[data-sh]'); if (!a) return; const k = a.dataset.sh;
-  if (k === 'close') { S.sel = -1; renderAll(); }
-  else if (k === 'cancel') { S.touchDraw = null; S.poly = []; S.lasso = false; renderAll(); }
+const SW = { d: null, skipClick: 0 };
+function closeSheet() { if (S.touchDraw) { S.touchDraw = null; S.poly = []; S.lasso = false; } else S.sel = -1; renderAll(); }
+$('sheet').addEventListener('pointerdown', e => { if (e.button) return; SW.d = { id: e.pointerId, y: e.clientY, t: Date.now(), btn: e.target.closest('[data-sh]'), dy: 0, drag: false }; });
+$('sheet').addEventListener('pointermove', e => {
+  const D = SW.d; if (!D || e.pointerId !== D.id || !isTouch()) return; D.dy = e.clientY - D.y;
+  if (!D.drag && D.dy > 8) { D.drag = true; try { $('sheet').setPointerCapture(e.pointerId); } catch {} }
+  if (D.drag) $('sheet').style.transform = `translateY(${Math.max(0, D.dy)}px)`;
+});
+$('sheet').addEventListener('pointerup', e => {
+  const D = SW.d; SW.d = null; if (!D || e.pointerId !== D.id) return; const sh = $('sheet');
+  if (D.drag) { const fast = D.dy / Math.max(1, Date.now() - D.t) > 0.5; sh.style.transform = ''; if (D.dy > 60 || fast) closeSheet(); return; }
+  const a = e.target.closest('[data-sh]'); if (a && a === D.btn) { SW.skipClick = Date.now(); sheetAct(a.dataset.sh); }
+});
+$('sheet').addEventListener('pointercancel', () => { SW.d = null; $('sheet').style.transform = ''; });
+$('sheet').addEventListener('click', e => { const a = e.target.closest('[data-sh]'); if (!a || Date.now() - SW.skipClick < 600) return; sheetAct(a.dataset.sh); }); // keyboard
+// the click a phone sends after a finger release would land on whatever replaced the panel (the undo message, the photo): swallow it
+document.addEventListener('click', e => { if (Date.now() - SW.skipClick < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
+function sheetAct(k) {
+  if (k === 'close' || k === 'cancel') closeSheet();
   else if (k === 'redraw') startTouchDraw('redraw');
   else if (k === 'del') { const name = S.holds[S.sel].name; snap(); S.holds.splice(S.sel, 1); S.sel = -1; renderAll(); toast(name + ' supprimée', { label: 'Annuler', fn: undo }); }
-});
+}
 $('addHold').onclick = () => startTouchDraw('add');
 $('sizes').addEventListener('click', e => { const c = e.target.closest('[data-size]'); if (!c) return; const k = c.dataset.size; S.hi = S.hi === k ? null : k; if (S.hi != null) S.sel = -1; if (S.hi != null && isTouch()) { resetView(); toStage(); } renderAll(); });
 
