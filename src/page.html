@@ -88,22 +88,52 @@ td button{min-height:30px;padding:0 8px;font-size:13px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+/* start screen: capture guidance until a photo is loaded */
+body.nophoto .main{grid-template-columns:minmax(0,1fr);max-width:640px;margin:0 auto}
+body.nophoto .side,body.nophoto .vtools,body.nophoto .etools,body.nophoto #hint,body.nophoto .note,body.nophoto .zoom,body.nophoto #view,body.nophoto #cDraw{display:none!important}
+body.nophoto .stage{background:transparent;touch-action:auto}
+body:not(.nophoto) .guide{display:none}
+.guide{display:flex;flex-direction:column;align-items:center;gap:12px;padding:6px 0 4px;text-align:center}
+.gviz{width:100%;max-width:520px}.gviz svg{display:block;width:100%;height:auto}
+.gcap{margin:0;min-height:3.2em;display:flex;flex-direction:column;gap:2px}.gcap b{font:600 22px "Barlow Condensed",Barlow,sans-serif}.gcap span{color:var(--mute);font-size:15px}
+.gdots{display:flex;gap:4px}.gdots button{min-height:32px;width:32px;padding:0;border:0;background:transparent;justify-content:center}
+.gdots button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--line)}.gdots button[aria-current=true]::before{background:var(--acc)}
+.gact{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:100%}.gact .file{min-height:48px;font-size:16px;padding:0 16px;justify-content:center;white-space:nowrap}
+.file.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.link{border:0;background:transparent;color:var(--mute);text-decoration:underline;min-height:40px;font-size:15px}
+@media (hover:hover) and (pointer:fine){.gact .cam{display:none}.gact .pick{background:var(--acc);border-color:var(--acc);color:#fff}}
+body.touch .gact .file{flex:1 1 140px}
+/* guidance sketches: base styles are the final state; keyframes start from the "wrong" state */
+.gviz .v{display:none}.gviz .v.on{display:inline}
+.gviz .an{transform-box:view-box;transform-origin:160px 100px;animation-duration:3.6s;animation-timing-function:ease-in-out;animation-fill-mode:both}
+.v1.on .finder{animation-name:g-finder}@keyframes g-finder{0%,22%{transform:translate(78px,-4px) scale(.72)}62%,100%{transform:none}}
+.v2.on .wallg{animation-name:g-face}@keyframes g-face{0%,22%{transform:skewY(-13deg) scaleX(.62)}62%,100%{transform:none}}
+.v3.on .hole{animation:g-pop .35s ease-out both;animation-delay:calc(var(--d) * 60ms + .3s)}@keyframes g-pop{from{opacity:0;transform:scale(.2)}}
+.v3 .hole{transform-box:fill-box;transform-origin:center}
+.v3.on .gl{animation:g-fade .6s ease-out 2s both}@keyframes g-fade{from{opacity:0}}
+.v4.on .rope{animation-name:g-out}@keyframes g-out{0%,25%{transform:none}70%,100%{transform:translateX(-330px)}}
+.v.on .ok{animation:g-ok .35s ease-out 2.7s both}@keyframes g-ok{from{opacity:0;transform:scale(.4)}}
+.ok{transform-box:fill-box;transform-origin:center}
+@media(prefers-reduced-motion:reduce){.gviz *{animation:none!important}}
+/* problems with the grid, shown over the photo in user mode */
+.banner{position:absolute;z-index:2;top:8px;left:8px;right:8px;background:rgba(198,40,40,.92);color:#fff;font-size:14px;line-height:1.35;padding:8px 12px;border-radius:8px;pointer-events:none}
+/* touch screens: pinch replaces the zoom buttons; Fit shows only once zoomed in */
+body.touch #zOut,body.touch #zIn,body.touch #zv{display:none}body.touch .zoom{right:6px;bottom:6px;padding:2px}body.touch .zoom button{min-height:32px;font-size:13px;padding:0 10px}body.touch .stage:not(.zoomed) .zoom{display:none}
 </style>
 </head>
-<body>
+<body class="nophoto">
 <div class="wrap">
 <header>
   <div class="top"><h1>Length and width of climbing holds</h1>
   <label class="sw2" title="Tester mode shows the tuning parameters"><span>User</span><input type="checkbox" id="tester" role="switch"><span class="tr"></span><span>Tester</span></label></div>
-  <p>The wall's 20&nbsp;cm hole grid fixes a homography from the photo to each wall plane (one per panel when the photo shows several). Each hold's pixels are mapped onto that plane. <b>Length</b> is the longest segment AB between two of its pixels. <b>Width</b> is the longest segment CD perpendicular to AB, with C and D also in the hold. Everything runs in your browser.</p>
 </header>
 
 <div class="main">
   <section class="card">
-    <div class="tools">
+    <div class="tools vtools">
       <label class="sw2" title="Turn on to fix hold outlines (E)"><span>View</span><input type="checkbox" id="editSw" role="switch"><span class="tr"></span><span>Edit</span></label>
       <span class="sep"></span>
-      <label class="file">Open photo<input id="file" type="file" accept="image/*"></label>
+      <label class="file">New photo<input id="file" type="file" accept="image/*"></label>
       <span class="sep"></span>
       <label class="chk"><input type="checkbox" id="showMask" checked> masks</label>
       <label class="chk tester"><input type="checkbox" id="showGrid" checked> grid</label>
@@ -122,15 +152,28 @@ td button{min-height:30px;padding:0 8px;font-size:13px}
       <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
       <button id="delHold" title="Delete the selected hold (Del)" disabled>Delete hold</button>
     </div></div>
-    <div class="stage" id="stage"><div class="view" id="view"><canvas id="cImg"></canvas><canvas id="cMask"></canvas></div><canvas id="cDraw"></canvas>
+    <div class="stage" id="stage">
+      <div class="guide" id="guide">
+        <div class="gviz" id="gviz" aria-hidden="true"></div>
+        <p class="gcap" aria-live="polite"><b id="gTitle"></b><span id="gText"></span></p>
+        <div class="gdots" id="gdots" role="group" aria-label="Photo tips"></div>
+        <div class="gact">
+          <label class="file pri cam">Take a photo<input id="fileCam" type="file" accept="image/*" capture="environment"></label>
+          <label class="file pick">Choose a photo<input id="filePick" type="file" accept="image/*"></label>
+        </div>
+        <button class="link" id="sample">Try with a sample photo</button>
+      </div>
+      <div class="banner" id="gbanner" hidden></div>
+      <div class="view" id="view"><canvas id="cImg"></canvas><canvas id="cMask"></canvas></div><canvas id="cDraw"></canvas>
       <div class="zoom"><button id="zOut" aria-label="Zoom out">−</button><span id="zv">100%</span><button id="zIn" aria-label="Zoom in">+</button><button id="zFit" title="Fit the whole photo (0)">Fit</button></div></div>
     <div class="hint" id="hint"></div>
     <details class="note"><summary>How the measurements work</summary>
+    <p>The wall's 20&nbsp;cm hole grid fixes a homography from the photo to each wall plane (one per panel when the photo shows several). Each hold's pixels are mapped onto that plane. <b>Length</b> is the longest segment AB between two of its pixels. <b>Width</b> is the longest segment CD perpendicular to AB, with C and D also in the hold. Everything runs in your browser: the photo never leaves your device.</p>
     <p>Template size follows the Mistigrip calibre gauge (11/2025): the hold is laid with its longest length on the axis and its widest end on the base line. Holds fitting the arcs of radius 4, 7.5 and 10.5 cm are calibres 1 to 3, those fitting the base box calibre 4, and longer ones take the calibre of the first line their length reaches (22.7, 39.7, 54.7, 69.2, 84.7, 99.7, 114.7, 129.4 cm). Reaching the orange zone (beyond 12.25 cm from the axis) adds 1, the green zone adds 2. Holds over 130 cm are monsters, priced on quote. Coordinates are in cm, with x along the grid rows, y downward, and the origin at the top-left fitted hole of each plane. Angles of AB are measured counter-clockwise from the grid rows. Pixels are taken at their centres, and width is searched in slices one pixel thick perpendicular to AB. Measurements come from each hold's visible silhouette. Parts of a hold that stand off the wall are projected outward (parallax): the View column gives the angle between the line of sight and the wall's normal at each hold, and a hold seen at angle θ comes out about tan θ cm too large for every cm of thickness along its outline. Tracing only the line where the hold meets the wall, with the Outline tool in Edit mode while holding Shift to close it (so it is kept as drawn rather than fitted to the hold’s edge), gives the true footprint. Camera pose comes from the grid; when the photo is nearly frontal the focal length cannot be recovered and a typical phone value is assumed.</p></details>
   </section>
 
   <aside class="side">
-    <section class="card">
+    <section class="card tester">
       <h2>Wall planes</h2>
       <div id="gstat"></div>
       <div class="row tester"><span>Grid step</span><input type="number" id="step" value="20" min="1" step="0.5"> cm</div>

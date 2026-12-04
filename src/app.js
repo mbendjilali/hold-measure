@@ -19,6 +19,7 @@ function undo() { const s = S.hist.pop(); if (!s) return toast('Nothing to undo'
 // ---------- loading ----------
 async function loadSrc(src) {
   const im = new Image(); im.src = src; await im.decode();
+  document.body.classList.remove('nophoto'); stopGuide();
   const sc = Math.min(1, MAXD / Math.max(im.naturalWidth, im.naturalHeight));
   const w = Math.round(im.naturalWidth * sc), h = Math.round(im.naturalHeight * sc);
   S.rect = false; $('rectify').checked = false; S.view = null;
@@ -108,6 +109,45 @@ function sortedHolds() { return S.holds.map((hd, k) => [hd, k]).sort((p, q) => s
 function rectMask(r) { const m = new Uint8Array(S.w * S.h); for (let y = Math.max(0, r[1] | 0); y <= Math.min(S.h - 1, r[3]); y++) for (let x = Math.max(0, r[0] | 0); x <= Math.min(S.w - 1, r[2]); x++) m[y * S.w + x] = 1; return m; }
 function holdAt(x, y) { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= S.w || y >= S.h) return -1; const p = y * S.w + x; for (let i = S.holds.length - 1; i >= 0; i--) if (S.holds[i].mask[p]) return i; return -1; }
 
+// ---------- start screen: four capture tips, each a short looping sketch ----------
+const TIPS = [
+  ['Frame the whole hold', 'Leave some wall around it on every side.'],
+  ['Face the wall', 'Hold the phone parallel to the wall, not at an angle.'],
+  ['Keep the grid visible', 'The wall’s holes around the hold give the scale.'],
+  ['Nothing in front', 'Move ropes, quickdraws and people out of the shot.']];
+function buildGuide() {
+  const HOLD = 'M126 80C138 58 184 55 198 72C212 89 206 119 187 129C166 141 137 137 125 121C115 107 116 93 126 80Z';
+  const under = (x, y) => x > 104 && x < 216 && y > 44 && y < 152;
+  const holes = (cls, stagger) => { let o = '', k = 0; for (let y = 20; y <= 180; y += 40) for (let x = 20; x <= 300; x += 40) { if (under(x, y)) continue; o += `<circle class="${cls}" cx="${x}" cy="${y}" r="3.4" fill="#4a4f55"${stagger ? ` style="--d:${k++}"` : ''}/>`; } return o; };
+  const wall = '<rect x="0" y="0" width="320" height="200" rx="14" fill="#d5d9dd"/>';
+  const hold = `<path d="${HOLD}" fill="#ff5a1f"/><path d="${HOLD}" fill="none" stroke="#b83a0c" stroke-width="2"/><circle cx="162" cy="98" r="4" fill="#7a2a0a"/>`;
+  const ok = '<g class="ok"><circle cx="290" cy="30" r="15" fill="#3fae2a"/><path d="M283 30l5 5 9-10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g>';
+  const corner = (x, y, dx, dy) => `<path d="M${x} ${y + 18 * dy}V${y}H${x + 18 * dx}"/>`;
+  const finder = `<g class="an finder" fill="none" stroke="#16181b" stroke-width="4" stroke-linecap="round">${corner(84, 40, 1, 1)}${corner(236, 40, -1, 1)}${corner(84, 160, 1, -1)}${corner(236, 160, -1, -1)}</g>`;
+  const lines = '<g class="gl" stroke="#3fae2a" stroke-width="1.4" opacity=".75">' + [20, 60, 100, 140, 180, 220, 260, 300].map(x => `<line x1="${x}" y1="8" x2="${x}" y2="192"/>`).join('') + [20, 60, 100, 140, 180].map(y => `<line x1="8" y1="${y}" x2="312" y2="${y}"/>`).join('') + '</g>';
+  const rope = '<g class="an rope"><path d="M60 -10C120 60 150 90 170 120S230 190 250 214" fill="none" stroke="#2f5fb4" stroke-width="11" stroke-linecap="round"/><path d="M60 -10C120 60 150 90 170 120S230 190 250 214" fill="none" stroke="#7fa3e0" stroke-width="3" stroke-dasharray="6 9" stroke-linecap="round"/></g>';
+  const v = (n, body) => `<g class="v v${n}">${body}</g>`;
+  $('gviz').innerHTML = `<svg viewBox="0 0 320 200">${
+    v(1, wall + holes('h') + hold + finder + ok)}${
+    v(2, `<g class="an wallg">${wall}${holes('h')}${hold}</g>` + ok)}${
+    v(3, wall + lines + holes('hole', true) + hold + ok)}${
+    v(4, wall + holes('h') + hold + rope + ok)}</svg>`;
+  $('gdots').innerHTML = TIPS.map((t, i) => `<button aria-label="Tip ${i + 1}: ${t[0]}"></button>`).join('');
+  [...$('gdots').children].forEach((b, i) => b.onclick = () => { showTip(i); restartGuide(); });
+}
+let tipI = 0, tipT = null;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function showTip(i) {
+  tipI = i; $('gTitle').textContent = TIPS[i][0]; $('gText').textContent = TIPS[i][1];
+  $('gviz').querySelectorAll('.v').forEach((g, k) => g.classList.toggle('on', k === i));
+  [...$('gdots').children].forEach((b, k) => b.setAttribute('aria-current', k === i));
+}
+function restartGuide() { clearInterval(tipT); tipT = calm() ? null : setInterval(() => showTip((tipI + 1) % TIPS.length), 4200); }
+// touch screens: a coarse pointer, or touch without hover (some browsers report neither query reliably)
+if (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches)) document.body.classList.add('touch');
+function startGuide() { if (!$('gviz').firstChild) buildGuide(); showTip(0); restartGuide(); }
+function stopGuide() { clearInterval(tipT); tipT = null; }
+
 // ---------- view: zoom and pan (CSS transform on the photo, overlay drawn at screen resolution) ----------
 const Z = { z: 1, tx: 0, ty: 0 }, ZMAX = 16;
 const stageR = () => $('stage').getBoundingClientRect();
@@ -117,7 +157,7 @@ function applyView() {
   Z.tx = Math.min(0, Math.max(r.width * (1 - Z.z), Z.tx)); Z.ty = Math.min(0, Math.max(r.height * (1 - Z.z), Z.ty));
   $('view').style.transform = `translate(${Z.tx}px,${Z.ty}px) scale(${Z.z})`;
   $('view').classList.toggle('px', cImg.width && Z.z * r.width / cImg.width > 2.5);
-  $('zv').textContent = Math.round(Z.z * 100) + '%';
+  $('zv').textContent = Math.round(Z.z * 100) + '%'; $('stage').classList.toggle('zoomed', Z.z > 1.01);
   drawOverlay();
 }
 function zoomAt(cx, cy, f) { const ix = (cx - Z.tx) / Z.z, iy = (cy - Z.ty) / Z.z; Z.z = Math.min(ZMAX, Math.max(1, Z.z * f)); Z.tx = cx - ix * Z.z; Z.ty = cy - iy * Z.z; applyView(); }
@@ -230,7 +270,8 @@ function segs(x, A, B, C, D, col, lw, u) {
 }
 function renderStats() {
   if (!S.P) { $('gstat').innerHTML = '<div class="plrow"><span>No photo yet</span></div>'; return; }
-  const T = $('tester').checked;
+  const T = $('tester').checked, bad = !S.planes.length ? 'No wall grid found. Take the photo again facing the wall, with more of its holes visible and nothing in front.' : S.planes.some(pl => pl.G.rms >= 0.6) ? 'The wall grid is uncertain, so sizes may be off. Retake the photo facing the wall if you can.' : '';
+  $('gbanner').hidden = T || !bad; $('gbanner').textContent = bad;
   if (!S.planes.length) { $('gstat').innerHTML = `<div class="plrow"><b class="bad">No 20 cm hole grid found.</b> <span>${T ? 'Turn on Edit and use Edit holes to click a few holes, or change the hole contrast.' : 'Take the photo again with more of the wall’s holes visible and nothing in front of the wall.'}</span></div>`; return; }
   if (!T) { $('gstat').innerHTML = S.planes.map((pl, i) => { const ok = pl.G.rms < 0.6;
       return `<div class="plrow">${S.planes.length > 1 ? `<span class="pl" style="background:${PCOL[i % PCOL.length]}">${i + 1}</span>` : ''}<b class="${ok ? '' : 'bad'}">${ok ? 'Wall grid found' : 'Wall grid found, but uncertain'}</b><span>${pl.G.n} holes${ok ? '' : ' · check the grid lines on the photo'}</span></div>`; }).join(''); return; }
@@ -293,7 +334,7 @@ const HINTS = {
   rect: 'Rectified view: the photo flattened onto the wall plane, so the grid is square and distances are true to scale. Scroll to zoom, drag to move, click a hold to select it. Switch back to Photo to edit.'
 };
 function hintHTML() {
-  if (S.rect) return HINTS.rect; if (!S.editing) return HINTS.view;
+  if (S.rect) return HINTS.rect; if (!S.editing) return document.body.classList.contains('touch') ? 'Pinch to zoom, drag to move around, double-tap to zoom in or back out. Tap a hold to select it.' : HINTS.view;
   const t = S.tool; if (t === 'select' || t === 'hole') return HINTS[t];
   const h = S.holds[S.sel];
   return (h ? `<b>Editing ${esc(h.name)}.</b> ${S.op === 'erase' ? 'Erase removes from it.' : 'Add grows it; pixels taken from other holds leave them.'} ` : `<b>No hold selected:</b> ${S.op === 'erase' ? 'select one to erase from.' : 'Add makes a new hold.'} `) + HINTS[t];
@@ -395,12 +436,16 @@ cDraw.addEventListener('pointermove', e => {
   if (t === 'outline' && D.fresh && D.moved) { if (!S.lasso) { S.lasso = true; S.poly = [D.start]; } const l = S.poly[S.poly.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 2 / (stageR().width / cImg.width * Z.z)) S.poly.push(p); }
   drawOverlay();
 });
+let lastTap = null;
 function endPointer(e, cancel) {
   ptrs.delete(e.pointerId);
   if (S.pinch) { if (ptrs.size < 2) S.pinch = null; S.drag = null; return; }
   if (cancel) { S.drag = null; if (S.lasso) { S.poly = []; S.lasso = false; } drawOverlay(); return; }
   const D = S.drag; S.drag = null; if (!D || !S.P) return; setCursor();
-  if (D.pan) { if (!D.moved && D.pick) { const i = holdAt(...pos(e)); if (i !== S.sel) { S.sel = i; renderAll(); } } return; }
+  if (D.pan) {
+    if (!D.moved && e.pointerType === 'touch') { const now = Date.now(), L = lastTap; lastTap = { t: now, x: e.clientX, y: e.clientY };
+      if (L && now - L.t < 320 && Math.hypot(e.clientX - L.x, e.clientY - L.y) < 30) { lastTap = null; const r = stageR(); if (Z.z > 1.01) resetView(); else zoomAt(e.clientX - r.left, e.clientY - r.top, 2.5); return; } }
+    if (!D.moved && D.pick) { const i = holdAt(...pos(e)); if (i !== S.sel) { S.sel = i; renderAll(); } } return; }
   const t = activeTool(), p = pos(e);
   if (t === 'box') { if (D.moved) boxEdit(D); else { S.sel = holdAt(...p); renderAll(); } }
   else if (t === 'outline') {
@@ -470,10 +515,11 @@ function rows() { return sortedHolds().map(p => p[0]).filter(h => h.r).map(h => 
 async function copy(t, what) { try { await navigator.clipboard.writeText(t); toast(what + ' copied'); } catch { toast('Clipboard not available here'); } }
 $('cpJson').onclick = () => copy(JSON.stringify({ grid_step_cm: step(), planes: S.planes.map((p, i) => ({ plane: i + 1, holes: p.G.n, rms_cm: +p.G.rms.toFixed(3), camera_distance_cm: Math.round(p.G.pose.dist), lens_k1: +p.G.k1.toFixed(4) })), holds: rows() }, null, 2), 'JSON');
 $('cpCsv').onclick = () => { const R = rows(); if (!R.length) return toast('No holds yet'); copy(['id,name,plane,cut,template_size,calibre,width_zone,length_cm,width_cm,angle_AB_deg,view_deg,inflation_cm_per_cm_thickness,Ax,Ay,Bx,By,Cx,Cy,Dx,Dy', ...R.map(r => [r.id, '"' + r.name.replace(/"/g, '""') + '"', r.plane, r.cut, r.template_size, r.calibre, r.width_zone, r.length_cm, r.width_cm, r.angle_AB_deg, r.view_deg, r.inflation_cm_per_cm_thickness, ...r.A_cm, ...r.B_cm, ...r.C_cm, ...r.D_cm].join(','))].join('\n'), 'CSV'); };
-$('file').onchange = e => { const f = e.target.files[0]; if (f) loadSrc(URL.createObjectURL(f)); };
+for (const id of ['file', 'fileCam', 'filePick']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadSrc(URL.createObjectURL(f)).catch(() => toast('Could not open that photo')); };
+$('sample').onclick = () => loadSrc('wall.jpg').catch(() => toast('Sample photo not available'));
 $('stage').addEventListener('dragover', e => e.preventDefault());
 $('stage').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) loadSrc(URL.createObjectURL(f)); });
 
 renderAll();
-loadSrc('wall.jpg').catch(() => { $('hint').textContent = 'Open a photo of a gridded wall to start.'; });
+startGuide();
 }
