@@ -21,20 +21,49 @@ function snap() { S.hist.push({ off: S.off.slice(), manual: S.manual.slice(), ho
 function undo() { const s = S.hist.pop(); if (!s) return toast('Rien à annuler'); const refitNeeded = s.off.length !== S.off.length || s.manual.length !== S.manual.length; S.off = s.off; S.manual = s.manual; S.holds = s.holds; S.sel = s.sel; refitNeeded ? refit() : renderAll(); }
 
 // ---------- loading ----------
-async function loadSrc(src) {
-  const im = new Image(); im.src = src; await im.decode();
-  document.body.classList.remove('nophoto'); stopGuide();
-  const sc = Math.min(1, MAXD / Math.max(im.naturalWidth, im.naturalHeight));
-  const w = Math.round(im.naturalWidth * sc), h = Math.round(im.naturalHeight * sc);
-  S.rect = false; $('rectify').checked = false; S.view = null;
+async function loadSrc(src) { const im = new Image(); im.src = src; await im.decode(); return loadImage(im); }
+// draw the photo (or its cropped part), show the loading wheel over it for at least 0.5 s, then fit the grid and detect holds
+async function loadImage(im, cr) {
+  const sx = cr ? cr.sx : 0, sy = cr ? cr.sy : 0, sw = cr ? cr.sw : im.naturalWidth, sh = cr ? cr.sh : im.naturalHeight;
+  document.body.classList.remove('nophoto', 'cropping'); stopGuide();
+  const sc = Math.min(1, MAXD / Math.max(sw, sh)), w = Math.round(sw * sc), h = Math.round(sh * sc);
+  S.rect = false; $('rectify').checked = false; S.view = null; S.touchDraw = null;
   for (const c of [cImg, cMask]) { c.width = w; c.height = h; }
   $('stage').style.aspectRatio = w + ' / ' + h;
-  const x = cImg.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h);
+  const x = cImg.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, sx, sy, sw, sh, 0, 0, w, h);
   S.img = x.getImageData(0, 0, w, h); S.w = w; S.h = h; S.P = Core.prep({ w, h, data: S.img.data });
-  S.holds = []; S.sel = -1; S.hist = []; S.poly = []; S.hi = null; S.touchDraw = null; S.nid = 1; S.off = []; S.manual = []; S.rplane = 0; Z.z = 1; Z.tx = 0; Z.ty = 0;
-  refit();
-  autoDetect(false);
+  S.holds = []; S.planes = []; S.sel = -1; S.hist = []; S.poly = []; S.hi = null; S.nid = 1; S.off = []; S.manual = []; S.rplane = 0; Z.z = 1; Z.tx = 0; Z.ty = 0;
+  $('gbanner').hidden = true; $('sheet').hidden = true; applyView();
+  $('busy').hidden = false; const t0 = performance.now();
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); // let the photo and the wheel show first
+  try { refit(); autoDetect(false); }
+  finally { const left = 500 - (performance.now() - t0); if (left > 0) await new Promise(r => setTimeout(r, left)); $('busy').hidden = true; }
 }
+
+// ---------- crop step (photos chosen from the gallery or a folder) ----------
+const CR = { im: null, url: null, r: [0, 0, 1, 1], d: null };
+async function openCrop(file) {
+  const url = URL.createObjectURL(file), im = new Image(); im.src = url;
+  try { await im.decode(); } catch { URL.revokeObjectURL(url); return toast('Impossible d’ouvrir cette photo'); }
+  if (CR.url) URL.revokeObjectURL(CR.url);
+  Object.assign(CR, { im, url, r: [0, 0, 1, 1] }); $('cropImg').src = url;
+  stopGuide(); document.body.classList.add('cropping'); placeCrop(); $('stage').scrollIntoView({ block: 'start' });
+}
+function placeCrop() { const [x0, y0, x1, y1] = CR.r, c = $('crect').style; c.left = x0 * 100 + '%'; c.top = y0 * 100 + '%'; c.width = (x1 - x0) * 100 + '%'; c.height = (y1 - y0) * 100 + '%'; }
+function closeCrop() { document.body.classList.remove('cropping'); if (!S.P) startGuide(); else applyView(); }
+$('crect').addEventListener('pointerdown', e => { e.preventDefault(); $('crect').setPointerCapture(e.pointerId); CR.d = { h: e.target.dataset.h || 'move', x: e.clientX, y: e.clientY, r: CR.r.slice(), b: $('cropBox').getBoundingClientRect() }; });
+$('crect').addEventListener('pointermove', e => {
+  const D = CR.d; if (!D) return; const dx = (e.clientX - D.x) / D.b.width, dy = (e.clientY - D.y) / D.b.height, M = 0.1, cl = (v, a, b) => Math.min(b, Math.max(a, v));
+  let [x0, y0, x1, y1] = D.r;
+  if (D.h === 'move') { const w = x1 - x0, h = y1 - y0; x0 = cl(x0 + dx, 0, 1 - w); y0 = cl(y0 + dy, 0, 1 - h); x1 = x0 + w; y1 = y0 + h; }
+  else { if (D.h.includes('w')) x0 = cl(x0 + dx, 0, x1 - M); if (D.h.includes('e')) x1 = cl(x1 + dx, x0 + M, 1); if (D.h.includes('n')) y0 = cl(y0 + dy, 0, y1 - M); if (D.h.includes('s')) y1 = cl(y1 + dy, y0 + M, 1); }
+  CR.r = [x0, y0, x1, y1]; placeCrop();
+});
+for (const ev of ['pointerup', 'pointercancel']) $('crect').addEventListener(ev, () => { CR.d = null; });
+$('cropCancel').onclick = closeCrop;
+$('cropOk').onclick = () => { const W = CR.im.naturalWidth, H = CR.im.naturalHeight, [x0, y0, x1, y1] = CR.r;
+  const cr = { sx: Math.round(x0 * W), sy: Math.round(y0 * H), sw: Math.round((x1 - x0) * W), sh: Math.round((y1 - y0) * H) };
+  loadImage(CR.im, cr).catch(() => toast('Impossible d’ouvrir cette photo')); };
 // fit every wall plane, then re-attach existing holds to the plane they sit in and re-measure them
 function refit() {
   S.planes = Core.fitPlanesAuto(S.P, { step: step(), contrast: contrastOpt(), off: S.off, manual: S.manual });
@@ -123,11 +152,11 @@ function buildGuide() {
   const HOLD = 'M126 80C138 58 184 55 198 72C212 89 206 119 187 129C166 141 137 137 125 121C115 107 116 93 126 80Z';
   const under = (x, y) => x > 104 && x < 216 && y > 44 && y < 152;
   const holes = (cls, stagger) => { let o = '', k = 0; for (let y = 20; y <= 180; y += 40) for (let x = 20; x <= 300; x += 40) { if (under(x, y)) continue; o += `<circle class="${cls}" cx="${x}" cy="${y}" r="3.4" fill="#4a4f55"${stagger ? ` style="--d:${k++}"` : ''}/>`; } return o; };
-  const wall = '<rect x="0" y="0" width="320" height="200" rx="14" fill="#d5d9dd"/>';
-  const hold = `<path d="${HOLD}" fill="#ff5a1f"/><path d="${HOLD}" fill="none" stroke="#b83a0c" stroke-width="2"/><circle cx="162" cy="98" r="4" fill="#7a2a0a"/>`;
+  const wall = '<rect x="0" y="0" width="320" height="200" fill="#d9d4ca"/>';
+  const hold = `<path d="${HOLD}" fill="#e8a33b"/><path d="${HOLD}" fill="none" stroke="#9a6514" stroke-width="2"/><circle cx="162" cy="98" r="4" fill="#5a3a0a"/>`;
   const ok = '<g class="ok"><circle cx="290" cy="30" r="15" fill="#3fae2a"/><path d="M283 30l5 5 9-10" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></g>';
   const corner = (x, y, dx, dy) => `<path d="M${x} ${y + 18 * dy}V${y}H${x + 18 * dx}"/>`;
-  const finder = `<g class="an finder" fill="none" stroke="#16181b" stroke-width="4" stroke-linecap="round">${corner(84, 40, 1, 1)}${corner(236, 40, -1, 1)}${corner(84, 160, 1, -1)}${corner(236, 160, -1, -1)}</g>`;
+  const finder = `<g class="an finder" fill="none" stroke="#1c1a17" stroke-width="4" stroke-linecap="square">${corner(84, 40, 1, 1)}${corner(236, 40, -1, 1)}${corner(84, 160, 1, -1)}${corner(236, 160, -1, -1)}</g>`;
   const lines = '<g class="gl" stroke="#3fae2a" stroke-width="1.4" opacity=".75">' + [20, 60, 100, 140, 180, 220, 260, 300].map(x => `<line x1="${x}" y1="8" x2="${x}" y2="192"/>`).join('') + [20, 60, 100, 140, 180].map(y => `<line x1="8" y1="${y}" x2="312" y2="${y}"/>`).join('') + '</g>';
   const rope = '<g class="an rope"><path d="M60 -10C120 60 150 90 170 120S230 190 250 214" fill="none" stroke="#2f5fb4" stroke-width="11" stroke-linecap="round"/><path d="M60 -10C120 60 150 90 170 120S230 190 250 214" fill="none" stroke="#7fa3e0" stroke-width="3" stroke-dasharray="6 9" stroke-linecap="round"/></g>';
   const v = (n, body) => `<g class="v v${n}">${body}</g>`;
@@ -220,9 +249,9 @@ function photoOverlay(x, u) {
   // selected hold outline while editing or when its panel is open, so it is easy to find
   if ((S.editing || isTouch()) && !S.touchDraw && S.sel >= 0 && S.holds[S.sel]) { x.strokeStyle = '#fff'; x.lineWidth = 1.6 * u; x.setLineDash([5 * u, 4 * u]); const bb = S.holds[S.sel].bb; x.strokeRect(bb.x0 - 2 * u, bb.y0 - 2 * u, bb.x1 - bb.x0 + 1 + 4 * u, bb.y1 - bb.y0 + 1 + 4 * u); x.setLineDash([]); }
   const D = S.drag;
-  if (D && !D.pan && D.moved && activeTool() === 'box') { const [a, b, c, d] = D.r; x.strokeStyle = D.erase ? '#ff3b30' : '#ff5a1f'; x.lineWidth = 2 * u; x.setLineDash([6 * u, 4 * u]); x.strokeRect(a, b, c - a, d - b); x.setLineDash([]); }
+  if (D && !D.pan && D.moved && activeTool() === 'box') { const [a, b, c, d] = D.r; x.strokeStyle = D.erase ? '#ff3b30' : '#e8a33b'; x.lineWidth = 2 * u; x.setLineDash([6 * u, 4 * u]); x.strokeRect(a, b, c - a, d - b); x.setLineDash([]); }
   if (S.poly.length) {
-    const er = !S.touchDraw && eraseNow(); x.strokeStyle = er ? '#ff3b30' : '#ff5a1f'; x.fillStyle = er ? 'rgba(255,59,48,.18)' : 'rgba(255,90,31,.15)'; x.lineWidth = 2 * u; x.beginPath();
+    const er = !S.touchDraw && eraseNow(); x.strokeStyle = er ? '#ff3b30' : '#e8a33b'; x.fillStyle = er ? 'rgba(255,59,48,.18)' : 'rgba(232,163,59,.2)'; x.lineWidth = 2 * u; x.beginPath();
     S.poly.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); if (S.hover && !S.lasso) x.lineTo(...S.hover); x.fill(); x.stroke();
     if (!S.lasso) for (const p of S.poly) { x.beginPath(); x.arc(p[0], p[1], 3.5 * u, 0, 7); x.fillStyle = x.strokeStyle; x.fill(); }
   }
@@ -590,10 +619,11 @@ function rows() { return sortedHolds().map(p => p[0]).filter(h => h.r).map(h => 
 async function copy(t, what) { try { await navigator.clipboard.writeText(t); toast(what + ' copié'); } catch { toast('Presse-papiers indisponible ici'); } }
 $('cpJson').onclick = () => copy(JSON.stringify({ grid_step_cm: step(), planes: S.planes.map((p, i) => ({ plane: i + 1, holes: p.G.n, rms_cm: +p.G.rms.toFixed(3), camera_distance_cm: Math.round(p.G.pose.dist), lens_k1: +p.G.k1.toFixed(4) })), holds: rows() }, null, 2), 'JSON');
 $('cpCsv').onclick = () => { const R = rows(); if (!R.length) return toast('Aucune prise pour l’instant'); copy(['id,name,plane,cut,template_size,calibre,width_zone,length_cm,width_cm,angle_AB_deg,view_deg,inflation_cm_per_cm_thickness,Ax,Ay,Bx,By,Cx,Cy,Dx,Dy', ...R.map(r => [r.id, '"' + r.name.replace(/"/g, '""') + '"', r.plane, r.cut, r.template_size, r.calibre, r.width_zone, r.length_cm, r.width_cm, r.angle_AB_deg, r.view_deg, r.inflation_cm_per_cm_thickness, ...r.A_cm, ...r.B_cm, ...r.C_cm, ...r.D_cm].join(','))].join('\n'), 'CSV'); };
-for (const id of ['file', 'fileCam', 'filePick']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadSrc(URL.createObjectURL(f)).catch(() => toast('Impossible d’ouvrir cette photo')); };
+$('fileCam').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadSrc(URL.createObjectURL(f)).catch(() => toast('Impossible d’ouvrir cette photo')); };
+for (const id of ['file', 'filePick']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openCrop(f); };
 $('sample').onclick = () => loadSrc('wall.jpg').catch(() => toast('Photo d’exemple indisponible'));
 $('stage').addEventListener('dragover', e => e.preventDefault());
-$('stage').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) loadSrc(URL.createObjectURL(f)); });
+$('stage').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) openCrop(f); });
 
 renderAll();
 startGuide();

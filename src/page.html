@@ -12,7 +12,7 @@
    PICTURE: the live photo with grid, masks and length/width segments; a switch flattens it onto the wall.
    COLOUR and TYPE: wall grey ground, hold orange accent, hold green for the grid; Barlow + Barlow Condensed.
    LAYOUT: photo left with tools on top, measured list at right; stacks under 900px. Tester controls hidden in user mode. */
-:root{color-scheme:light dark;--bg:light-dark(#eceeef,#15171a);--panel:light-dark(#ffffff,#1e2125);--ink:light-dark(#16181b,#e9ebee);--mute:light-dark(#5d646c,#9aa2ab);--line:light-dark(#d3d7db,#30353b);--acc:#ff5a1f;--grid:#3fae2a;--warn:#c62828}
+:root{color-scheme:light dark;--bg:light-dark(#e9dfcc,#1c1a17);--panel:light-dark(#f6f0e4,#25221d);--ink:light-dark(#1c1a17,#f2eadb);--mute:light-dark(#6e6456,#a99d8a);--line:light-dark(#d3c5ac,#3c362d);--acc:#e8a33b;--onacc:#1c1a17;--grid:#3fae2a;--warn:light-dark(#a8321f,#e06a52)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
@@ -28,7 +28,7 @@ button,.file{font:500 15px Barlow,sans-serif;min-height:40px;padding:0 14px;bord
 button:hover,.file:hover{border-color:var(--mute)}
 button:focus-visible,input:focus-visible,.file:focus-within{outline:2px solid var(--acc);outline-offset:2px}
 button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
-button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .sw2{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);cursor:pointer;user-select:none;min-height:40px}
 .sw2 input{position:absolute;opacity:0;width:1px;height:1px}
@@ -54,7 +54,7 @@ label.chk{display:inline-flex;gap:6px;align-items:center;font-size:15px;color:va
 .seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px}.seg button+button{margin-left:-1px;border-radius:0 8px 8px 0}
 .seg button.on.er{background:var(--warn);border-color:var(--warn)}
 button:disabled{opacity:.45;cursor:default}
-.etools{padding:8px;margin:-2px 0 10px;border-radius:8px;background:light-dark(#fff1ea,#2a1f19);border:1px solid light-dark(#ffd2bf,#4a3024)}
+.etools{padding:8px;margin:-2px 0 10px;border-radius:8px;background:light-dark(#f1e2c3,#2c261d);border:1px solid light-dark(#dfc796,#4a3f2e)}
 .etools .tools{margin:0}
 label.rng{display:inline-flex;gap:8px;align-items:center;font-size:15px;color:var(--mute)}label.rng input{width:110px;accent-color:var(--acc)}
 body:not(.editing) .edit{display:none!important}
@@ -77,7 +77,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:right;font-weight:500;color:var(--mute);font-size:13px;padding:4px 6px;border-bottom:1px solid var(--line)}
 td{padding:6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
-tr.sel td{background:light-dark(#fff1ea,#33231b)}
+tr.sel td{background:light-dark(#f3ddb0,#3a2e1c)}
 tr{cursor:pointer}
 .mute{color:var(--mute);font-size:13px}
 .cut{font-size:12px;font-weight:600;color:var(--warn);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:4px}
@@ -99,9 +99,9 @@ body:not(.nophoto) .guide{display:none}
 .gdots{display:flex;gap:4px}.gdots button{min-height:32px;width:32px;padding:0;border:0;background:transparent;justify-content:center}
 .gdots button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--line)}.gdots button[aria-current=true]::before{background:var(--acc)}
 .gact{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:100%}.gact .file{min-height:48px;font-size:16px;padding:0 16px;justify-content:center;white-space:nowrap}
-.file.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.file.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .link{border:0;background:transparent;color:var(--mute);text-decoration:underline;min-height:40px;font-size:15px}
-@media (hover:hover) and (pointer:fine){.gact .cam{display:none}.gact .pick{background:var(--acc);border-color:var(--acc);color:#fff}}
+@media (hover:hover) and (pointer:fine){.gact .cam{display:none}.gact .pick{background:var(--acc);border-color:var(--acc);color:var(--onacc)}}
 body.touch .gact .file{flex:1 1 140px}
 /* guidance sketches: base styles are the final state; keyframes start from the "wrong" state */
 .gviz .v{display:none}.gviz .v.on{display:inline}
@@ -127,17 +127,41 @@ body:not(.touch) .touchonly{display:none!important}
 body.sheet-open .wrap{padding-bottom:260px}
 .sh-head{display:flex;align-items:center;gap:10px}.sh-head b{font:600 20px "Barlow Condensed",Barlow,sans-serif;flex:1}.sh-head .sw{width:16px;height:16px;border-radius:4px}
 .sh-head .x{min-height:36px;width:36px;padding:0;justify-content:center;border:0;background:transparent;font-size:18px;color:var(--mute)}
-.sh-size{display:flex;align-items:baseline;gap:10px;margin-top:6px}.sh-size span{color:var(--mute)}.sh-size b{font:600 44px/1 "Barlow Condensed",Barlow,sans-serif}
+.sh-size{display:flex;align-items:baseline;gap:12px;margin-top:6px;font:600 44px/1 "Barlow Condensed",Barlow,sans-serif}.sh-size b{font:inherit}
 .sh-dims{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px;color:var(--mute)}.sh-dims b{color:var(--ink);font-weight:600}
 .sh-why{margin:8px 0 0;font-size:15px;color:var(--mute)}.sh-warn{margin:8px 0 0;font-size:14px;color:var(--warn)}
 .sh-act{display:flex;gap:10px;margin-top:12px}.sh-act button{flex:1;justify-content:center;min-height:44px}
 button.danger{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
 .sz-total{margin:0 0 8px}.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{min-height:40px;border-radius:20px;padding:0 14px;gap:8px}.chip b{font-weight:600}.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip{min-height:40px;border-radius:20px;padding:0 14px;gap:8px}.chip b{font-weight:600}.chip.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 #sizes .hint{margin:8px 0 12px}
 #listFold summary{cursor:pointer;min-height:40px;display:flex;align-items:center;color:var(--mute);font-size:15px}
 .toast.act.show{pointer-events:auto}.toast.act{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;width:max-content;max-width:calc(100vw - 24px)}.toast.act button{flex:none;min-height:34px;background:transparent;color:inherit;border-color:currentColor}
 body.sheet-open .toast{bottom:calc(var(--sheet-h,220px) + 12px)}
+/* crop step for photos chosen from the gallery */
+body.cropping .guide,body.cropping #view,body.cropping #cDraw,body.cropping .zoom,body.cropping .vtools,body.cropping .etools,body.cropping #hint,body.cropping .note,body.cropping .side,body.cropping #gbanner{display:none!important}
+body.cropping .main{grid-template-columns:minmax(0,1fr);max-width:640px;margin:0 auto}
+body.cropping .stage{background:transparent;aspect-ratio:auto!important}
+body:not(.cropping) .crop{display:none}
+.crop{display:flex;flex-direction:column;align-items:center;gap:12px;padding:4px 0}
+.crop-t{margin:0}.crop-t b{font:600 22px "Barlow Condensed",Barlow,sans-serif}
+.crop-box{position:relative;overflow:hidden;line-height:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.crop-box img{display:block;max-width:100%;max-height:62vh;width:auto;height:auto;pointer-events:none}
+.crect{position:absolute;border:2px solid var(--acc);box-shadow:0 0 0 9999px rgba(28,26,23,.55);cursor:move;touch-action:none}
+.crect i{position:absolute;width:34px;height:34px;border:0 solid var(--acc)}
+.crect i[data-h=nw]{left:-6px;top:-6px;border-left-width:6px;border-top-width:6px;cursor:nwse-resize}
+.crect i[data-h=ne]{right:-6px;top:-6px;border-right-width:6px;border-top-width:6px;cursor:nesw-resize}
+.crect i[data-h=sw]{left:-6px;bottom:-6px;border-left-width:6px;border-bottom-width:6px;cursor:nesw-resize}
+.crect i[data-h=se]{right:-6px;bottom:-6px;border-right-width:6px;border-bottom-width:6px;cursor:nwse-resize}
+/* loading wheel over the photo while it is analysed */
+.busy{position:absolute;z-index:3;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(28,26,23,.5);color:#f6f0e4;font-size:16px}
+.spin{width:48px;height:48px;border:5px solid rgba(246,240,228,.3);border-top-color:var(--acc);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+/* sharp corners everywhere except the photo frame, the hold panel, dots and the wheel */
+*,*::before,*::after{border-radius:0!important}
+.stage{border-radius:6px!important}.sheet{border-radius:16px 16px 0 0!important}
+.gdots button::before,.spin{border-radius:50%!important}
 </style>
 </head>
 <body class="nophoto">
@@ -182,6 +206,12 @@ body.sheet-open .toast{bottom:calc(var(--sheet-h,220px) + 12px)}
         </div>
         <button class="link" id="sample">Essayer avec une photo d’exemple</button>
       </div>
+      <div class="crop" id="crop">
+        <p class="crop-t"><b>Recadrez si besoin</b></p>
+        <div class="crop-box" id="cropBox"><img id="cropImg" alt="Photo à recadrer" draggable="false"><div class="crect" id="crect"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div>
+        <div class="gact"><button id="cropCancel">Annuler</button><button id="cropOk" class="pri">Valider</button></div>
+      </div>
+      <div class="busy" id="busy" hidden><div class="spin"></div><b>Analyse de la photo…</b></div>
       <div class="banner" id="gbanner" hidden></div>
       <div class="view" id="view"><canvas id="cImg"></canvas><canvas id="cMask"></canvas></div><canvas id="cDraw"></canvas>
       <div class="zoom"><button id="zOut" aria-label="Dézoomer">−</button><span id="zv">100%</span><button id="zIn" aria-label="Zoomer">+</button><button id="zFit" title="Voir toute la photo (0)">Ajuster</button></div></div>
