@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hold length and width</title>
+<title>Mesure des prises</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
 <style>
@@ -105,93 +105,116 @@ body:not(.nophoto) .guide{display:none}
 body.touch .gact .file{flex:1 1 140px}
 /* guidance sketches: base styles are the final state; keyframes start from the "wrong" state */
 .gviz .v{display:none}.gviz .v.on{display:inline}
-.gviz .an{transform-box:view-box;transform-origin:160px 100px;animation-duration:3.6s;animation-timing-function:ease-in-out;animation-fill-mode:both}
+.gviz .an{transform-box:view-box;transform-origin:160px 100px;animation-duration:1.8s;animation-timing-function:ease-in-out;animation-fill-mode:both}
 .v1.on .finder{animation-name:g-finder}@keyframes g-finder{0%,22%{transform:translate(78px,-4px) scale(.72)}62%,100%{transform:none}}
 .v2.on .wallg{animation-name:g-face}@keyframes g-face{0%,22%{transform:skewY(-13deg) scaleX(.62)}62%,100%{transform:none}}
-.v3.on .hole{animation:g-pop .35s ease-out both;animation-delay:calc(var(--d) * 60ms + .3s)}@keyframes g-pop{from{opacity:0;transform:scale(.2)}}
+.v3.on .hole{animation:g-pop .2s ease-out both;animation-delay:calc(var(--d) * 30ms + .15s)}@keyframes g-pop{from{opacity:0;transform:scale(.2)}}
 .v3 .hole{transform-box:fill-box;transform-origin:center}
-.v3.on .gl{animation:g-fade .6s ease-out 2s both}@keyframes g-fade{from{opacity:0}}
+.v3.on .gl{animation:g-fade .3s ease-out 1s both}@keyframes g-fade{from{opacity:0}}
 .v4.on .rope{animation-name:g-out}@keyframes g-out{0%,25%{transform:none}70%,100%{transform:translateX(-330px)}}
-.v.on .ok{animation:g-ok .35s ease-out 2.7s both}@keyframes g-ok{from{opacity:0;transform:scale(.4)}}
+.v.on .ok{animation:g-ok .2s ease-out 1.35s both}@keyframes g-ok{from{opacity:0;transform:scale(.4)}}
 .ok{transform-box:fill-box;transform-origin:center}
 @media(prefers-reduced-motion:reduce){.gviz *{animation:none!important}}
 /* problems with the grid, shown over the photo in user mode */
 .banner{position:absolute;z-index:2;top:8px;left:8px;right:8px;background:rgba(198,40,40,.92);color:#fff;font-size:14px;line-height:1.35;padding:8px 12px;border-radius:8px;pointer-events:none}
 /* touch screens: pinch replaces the zoom buttons; Fit shows only once zoomed in */
 body.touch #zOut,body.touch #zIn,body.touch #zv{display:none}body.touch .zoom{right:6px;bottom:6px;padding:2px}body.touch .zoom button{min-height:32px;font-size:13px;padding:0 10px}body.touch .stage:not(.zoomed) .zoom{display:none}
+/* phones: no edit mode; holds are opened in a panel at the bottom */
+body.touch .desk,body.touch .etools{display:none!important}
+body:not(.touch) .touchonly{display:none!important}
+.sheet{position:fixed;z-index:20;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18);padding:14px 16px calc(14px + env(safe-area-inset-bottom));animation:sh-up .18s ease-out}
+@keyframes sh-up{from{transform:translateY(40%);opacity:.4}}@media(prefers-reduced-motion:reduce){.sheet{animation:none}}
+body.sheet-open .wrap{padding-bottom:260px}
+.sh-head{display:flex;align-items:center;gap:10px}.sh-head b{font:600 20px "Barlow Condensed",Barlow,sans-serif;flex:1}.sh-head .sw{width:16px;height:16px;border-radius:4px}
+.sh-head .x{min-height:36px;width:36px;padding:0;justify-content:center;border:0;background:transparent;font-size:18px;color:var(--mute)}
+.sh-size{display:flex;align-items:baseline;gap:10px;margin-top:6px}.sh-size span{color:var(--mute)}.sh-size b{font:600 44px/1 "Barlow Condensed",Barlow,sans-serif}
+.sh-dims{display:flex;gap:18px;flex-wrap:wrap;margin-top:6px;color:var(--mute)}.sh-dims b{color:var(--ink);font-weight:600}
+.sh-why{margin:8px 0 0;font-size:15px;color:var(--mute)}.sh-warn{margin:8px 0 0;font-size:14px;color:var(--warn)}
+.sh-act{display:flex;gap:10px;margin-top:12px}.sh-act button{flex:1;justify-content:center;min-height:44px}
+button.danger{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+.sz-total{margin:0 0 8px}.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;border-radius:20px;padding:0 14px;gap:8px}.chip b{font-weight:600}.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#sizes .hint{margin:8px 0 12px}
+#listFold summary{cursor:pointer;min-height:40px;display:flex;align-items:center;color:var(--mute);font-size:15px}
+.toast.act.show{pointer-events:auto}.toast.act{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 16px;width:max-content;max-width:calc(100vw - 24px)}.toast.act button{flex:none;min-height:34px;background:transparent;color:inherit;border-color:currentColor}
+body.sheet-open .toast{bottom:calc(var(--sheet-h,220px) + 12px)}
 </style>
 </head>
 <body class="nophoto">
 <div class="wrap">
 <header>
-  <div class="top"><h1>Length and width of climbing holds</h1>
-  <label class="sw2" title="Tester mode shows the tuning parameters"><span>User</span><input type="checkbox" id="tester" role="switch"><span class="tr"></span><span>Tester</span></label></div>
+  <div class="top"><h1>Mesure des prises d’escalade</h1>
+  <label class="sw2" title="Le mode testeur affiche les réglages"><span>Utilisateur</span><input type="checkbox" id="tester" role="switch"><span class="tr"></span><span>Testeur</span></label></div>
 </header>
 
 <div class="main">
   <section class="card">
     <div class="tools vtools">
-      <label class="sw2" title="Turn on to fix hold outlines (E)"><span>View</span><input type="checkbox" id="editSw" role="switch"><span class="tr"></span><span>Edit</span></label>
+      <label class="sw2 desk" title="Activer pour corriger les contours (E)"><span>Voir</span><input type="checkbox" id="editSw" role="switch"><span class="tr"></span><span>Modifier</span></label>
+      <span class="sep desk"></span>
+      <label class="file">Nouvelle photo<input id="file" type="file" accept="image/*"></label>
       <span class="sep"></span>
-      <label class="file">New photo<input id="file" type="file" accept="image/*"></label>
+      <label class="chk"><input type="checkbox" id="showMask" checked> masques</label>
+      <label class="chk tester"><input type="checkbox" id="showGrid" checked> grille</label>
       <span class="sep"></span>
-      <label class="chk"><input type="checkbox" id="showMask" checked> masks</label>
-      <label class="chk tester"><input type="checkbox" id="showGrid" checked> grid</label>
-      <span class="sep"></span>
-      <label class="sw2" title="Flatten the photo onto the wall plane (R)"><span>Photo</span><input type="checkbox" id="rectify" role="switch"><span class="tr"></span><span>Rectified</span></label>
-      <label class="chk" id="rpl" hidden>plane <select id="rplane"></select></label>
+      <label class="sw2" title="Projeter la photo sur le plan du mur (R)"><span>Photo</span><input type="checkbox" id="rectify" role="switch"><span class="tr"></span><span>Redressée</span></label>
+      <label class="chk" id="rpl" hidden>plan <select id="rplane"></select></label>
     </div>
     <div class="etools edit"><div class="tools">
-      <button id="tSelect" class="on" title="Click a hold to select it, drag to move the view (V)">Select</button>
-      <button id="tOutline" title="Drag around the hold to outline it; click to select (L)">Outline</button>
-      <button id="tBox" title="Drag a box around a hold; the hold is found inside it. Click to select (M)">Box</button>
-      <button id="tHole" class="tester" title="Click to add a hole, click a hole to exclude it (H)">Edit holes</button>
+      <button id="tSelect" class="on" title="Cliquez sur une prise pour la sélectionner, glissez pour déplacer la vue (V)">Sélection</button>
+      <button id="tOutline" title="Glissez autour de la prise pour l’entourer ; un clic sélectionne (L)">Contour</button>
+      <button id="tBox" title="Tracez un cadre autour d’une prise : elle est trouvée à l’intérieur. Un clic sélectionne (M)">Cadre</button>
+      <button id="tHole" class="tester" title="Cliquez pour ajouter un trou, sur un trou pour l’exclure (H)">Trous</button>
       <span class="sep"></span>
-      <span class="seg" role="group" aria-label="Outline and box action"><button id="opAdd" class="on" title="Add to the selected hold, or make a new one when none is selected (X swaps)">Add</button><button id="opErase" class="er" title="Erase from the selected hold (X swaps, or hold Alt)">Erase</button></span>
+      <span class="seg" role="group" aria-label="Action du contour et du cadre"><button id="opAdd" class="on" title="Ajouter à la prise sélectionnée, ou en créer une si aucune n’est sélectionnée (X pour basculer)">Ajouter</button><button id="opErase" class="er" title="Effacer de la prise sélectionnée (X pour basculer, ou maintenir Alt)">Effacer</button></span>
       <span class="sep"></span>
-      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
-      <button id="delHold" title="Delete the selected hold (Del)" disabled>Delete hold</button>
+      <button id="undo" title="Annuler (Ctrl+Z)">Annuler</button>
+      <button id="delHold" title="Supprimer la prise sélectionnée (Suppr)" disabled>Supprimer la prise</button>
     </div></div>
     <div class="stage" id="stage">
       <div class="guide" id="guide">
         <div class="gviz" id="gviz" aria-hidden="true"></div>
         <p class="gcap" aria-live="polite"><b id="gTitle"></b><span id="gText"></span></p>
-        <div class="gdots" id="gdots" role="group" aria-label="Photo tips"></div>
+        <div class="gdots" id="gdots" role="group" aria-label="Conseils photo"></div>
         <div class="gact">
-          <label class="file pri cam">Take a photo<input id="fileCam" type="file" accept="image/*" capture="environment"></label>
-          <label class="file pick">Choose a photo<input id="filePick" type="file" accept="image/*"></label>
+          <label class="file pri cam">Prendre une photo<input id="fileCam" type="file" accept="image/*" capture="environment"></label>
+          <label class="file pick">Choisir une photo<input id="filePick" type="file" accept="image/*"></label>
         </div>
-        <button class="link" id="sample">Try with a sample photo</button>
+        <button class="link" id="sample">Essayer avec une photo d’exemple</button>
       </div>
       <div class="banner" id="gbanner" hidden></div>
       <div class="view" id="view"><canvas id="cImg"></canvas><canvas id="cMask"></canvas></div><canvas id="cDraw"></canvas>
-      <div class="zoom"><button id="zOut" aria-label="Zoom out">−</button><span id="zv">100%</span><button id="zIn" aria-label="Zoom in">+</button><button id="zFit" title="Fit the whole photo (0)">Fit</button></div></div>
+      <div class="zoom"><button id="zOut" aria-label="Dézoomer">−</button><span id="zv">100%</span><button id="zIn" aria-label="Zoomer">+</button><button id="zFit" title="Voir toute la photo (0)">Ajuster</button></div></div>
     <div class="hint" id="hint"></div>
-    <details class="note"><summary>How the measurements work</summary>
-    <p>The wall's 20&nbsp;cm hole grid fixes a homography from the photo to each wall plane (one per panel when the photo shows several). Each hold's pixels are mapped onto that plane. <b>Length</b> is the longest segment AB between two of its pixels. <b>Width</b> is the longest segment CD perpendicular to AB, with C and D also in the hold. Everything runs in your browser: the photo never leaves your device.</p>
-    <p>Template size follows the Mistigrip calibre gauge (11/2025): the hold is laid with its longest length on the axis and its widest end on the base line. Holds fitting the arcs of radius 4, 7.5 and 10.5 cm are calibres 1 to 3, those fitting the base box calibre 4, and longer ones take the calibre of the first line their length reaches (22.7, 39.7, 54.7, 69.2, 84.7, 99.7, 114.7, 129.4 cm). Reaching the orange zone (beyond 12.25 cm from the axis) adds 1, the green zone adds 2. Holds over 130 cm are monsters, priced on quote. Coordinates are in cm, with x along the grid rows, y downward, and the origin at the top-left fitted hole of each plane. Angles of AB are measured counter-clockwise from the grid rows. Pixels are taken at their centres, and width is searched in slices one pixel thick perpendicular to AB. Measurements come from each hold's visible silhouette. Parts of a hold that stand off the wall are projected outward (parallax): the View column gives the angle between the line of sight and the wall's normal at each hold, and a hold seen at angle θ comes out about tan θ cm too large for every cm of thickness along its outline. Tracing only the line where the hold meets the wall, with the Outline tool in Edit mode while holding Shift to close it (so it is kept as drawn rather than fitted to the hold’s edge), gives the true footprint. Camera pose comes from the grid; when the photo is nearly frontal the focal length cannot be recovered and a typical phone value is assumed.</p></details>
+    <details class="note"><summary>Comment les mesures sont faites</summary>
+    <p>La grille de trous du mur, au pas de 20&nbsp;cm, fixe une homographie entre la photo et chaque plan du mur (un par panneau quand la photo en montre plusieurs). Les pixels de chaque prise sont projetés sur ce plan. La <b>longueur</b> est le plus long segment AB entre deux de ses pixels. La <b>largeur</b> est le plus long segment CD perpendiculaire à AB, C et D appartenant aussi à la prise. Tout se fait dans votre navigateur : la photo ne quitte pas votre appareil.</p>
+    <p>La taille suit le gabarit de calibrage Mistigrip (11/2025) : la prise est posée avec sa plus grande longueur sur l’axe et son côté le plus large sur la ligne de base. Les prises qui tiennent dans les arcs de rayon 4, 7,5 et 10,5&nbsp;cm sont de calibre 1 à 3, celles qui tiennent dans le cadre de base de calibre 4, et les plus longues prennent le calibre de la première ligne atteinte par leur longueur (22,7 ; 39,7 ; 54,7 ; 69,2 ; 84,7 ; 99,7 ; 114,7 ; 129,4&nbsp;cm). Atteindre la zone orange (au-delà de 12,25&nbsp;cm de l’axe) ajoute 1, la zone verte ajoute 2. Au-delà de 130&nbsp;cm, la prise est un monstre, sur devis.</p>
+    <p>Les mesures viennent de la silhouette visible de chaque prise. Les parties d’une prise qui dépassent du mur sont projetées vers l’extérieur (parallaxe) : une prise vue sous un angle θ paraît plus grande d’environ tan θ&nbsp;cm par cm d’épaisseur le long de son contour. Photographier face au mur limite cet effet. Sur ordinateur, tracer uniquement la ligne où la prise touche le mur, avec l’outil Contour en mode Modifier et en maintenant Maj à la fermeture (le contour est alors gardé tel que tracé au lieu d’être ajusté au bord de la prise), donne l’empreinte réelle. La position de l’appareil est déduite de la grille ; quand la photo est presque de face, la focale ne peut pas être retrouvée et une valeur typique de téléphone est supposée.</p></details>
   </section>
 
   <aside class="side">
     <section class="card tester">
-      <h2>Wall planes</h2>
+      <h2>Plans du mur</h2>
       <div id="gstat"></div>
-      <div class="row tester"><span>Grid step</span><input type="number" id="step" value="20" min="1" step="0.5"> cm</div>
-      <div class="row tester"><span>Hole contrast</span><input type="range" id="contrast" min="6" max="50" value="6" aria-label="Hole contrast, leftmost is automatic"><b id="cv">auto</b></div>
+      <div class="row tester"><span>Pas de la grille</span><input type="number" id="step" value="20" min="1" step="0.5"> cm</div>
+      <div class="row tester"><span>Contraste des trous</span><input type="range" id="contrast" min="6" max="50" value="6" aria-label="Contraste des trous, tout à gauche = automatique"><b id="cv">auto</b></div>
     </section>
     <section class="card">
-      <h2>Holds</h2>
+      <h2>Prises</h2>
+      <div id="sizes"></div>
+      <div class="row touchonly"><button id="addHold">Ajouter une prise</button></div>
       <div id="list"></div>
-      <div class="row edit"><button id="auto" class="pri" title="Detect every hold again; replaces your edits">Detect all holds</button><label class="chk tester"><input type="checkbox" id="split" checked> split touching holds</label></div>
-      <div class="row tester"><span>Wall tolerance</span><input type="range" id="wtol" min="0.5" max="1.8" step="0.05" value="0.85"><b id="wv">0.85</b></div>
-      <div class="hint tester">Splitting separates holds of different colour, strongly coloured holds joined by a duller strip, and holds joined by a narrow neck. How closely a pixel must match the wall to count as wall: Lower it if parts of a hold go missing, raise it if wall sticks to a hold, then detect again or redraw a box.</div>
-      <div class="row"><button id="cpCsv" class="tester">Copy CSV</button><button id="cpJson" class="tester">Copy JSON</button><button id="clear" class="edit">Clear all</button></div>
+      <div class="row edit"><button id="auto" class="pri" title="Détecter à nouveau toutes les prises ; remplace vos modifications">Détecter toutes les prises</button><label class="chk tester"><input type="checkbox" id="split" checked> séparer les prises qui se touchent</label></div>
+      <div class="row tester"><span>Tolérance du mur</span><input type="range" id="wtol" min="0.5" max="1.8" step="0.05" value="0.85"><b id="wv">0.85</b></div>
+      <div class="hint tester">La séparation distingue les prises de couleurs différentes, les prises très colorées reliées par une bande plus terne et les prises reliées par un col étroit. La tolérance règle à quel point un pixel doit ressembler au mur pour compter comme mur : baissez-la si des morceaux de prise manquent, montez-la si du mur colle à une prise, puis relancez la détection ou retracez un cadre.</div>
+      <div class="row"><button id="cpCsv" class="tester">Copier le CSV</button><button id="cpJson" class="tester">Copier le JSON</button><button id="clear" class="edit">Tout effacer</button></div>
     </section>
   </aside>
 </div>
 
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-label="Prise sélectionnée"></div>
 
 <script>
 /*CORE*/

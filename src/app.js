@@ -12,9 +12,13 @@ try { if (localStorage.getItem('holdTester') === '1') $('tester').checked = true
 document.body.classList.toggle('tester', $('tester').checked);
 $('tester').onchange = () => { document.body.classList.toggle('tester', $('tester').checked); try { localStorage.setItem('holdTester', $('tester').checked ? '1' : '0'); } catch {} if (!$('tester').checked && S.tool === 'hole') setTool('select'); renderAll(); };
 
-function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1800); }
+function toast(t, act) {
+  const e = $('toast'); e.textContent = t; e.classList.toggle('act', !!act);
+  if (act) { const b = document.createElement('button'); b.textContent = act.label; b.onclick = () => { e.classList.remove('show'); act.fn(); }; e.append(b); }
+  e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), act ? 4500 : 1800);
+}
 function snap() { S.hist.push({ off: S.off.slice(), manual: S.manual.slice(), holds: S.holds.slice(), sel: S.sel }); if (S.hist.length > 60) S.hist.shift(); }
-function undo() { const s = S.hist.pop(); if (!s) return toast('Nothing to undo'); const refitNeeded = s.off.length !== S.off.length || s.manual.length !== S.manual.length; S.off = s.off; S.manual = s.manual; S.holds = s.holds; S.sel = s.sel; refitNeeded ? refit() : renderAll(); }
+function undo() { const s = S.hist.pop(); if (!s) return toast('Rien à annuler'); const refitNeeded = s.off.length !== S.off.length || s.manual.length !== S.manual.length; S.off = s.off; S.manual = s.manual; S.holds = s.holds; S.sel = s.sel; refitNeeded ? refit() : renderAll(); }
 
 // ---------- loading ----------
 async function loadSrc(src) {
@@ -27,7 +31,7 @@ async function loadSrc(src) {
   $('stage').style.aspectRatio = w + ' / ' + h;
   const x = cImg.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, w, h);
   S.img = x.getImageData(0, 0, w, h); S.w = w; S.h = h; S.P = Core.prep({ w, h, data: S.img.data });
-  S.holds = []; S.sel = -1; S.hist = []; S.poly = []; S.nid = 1; S.off = []; S.manual = []; S.rplane = 0; Z.z = 1; Z.tx = 0; Z.ty = 0;
+  S.holds = []; S.sel = -1; S.hist = []; S.poly = []; S.hi = null; S.touchDraw = null; S.nid = 1; S.off = []; S.manual = []; S.rplane = 0; Z.z = 1; Z.tx = 0; Z.ty = 0;
   refit();
   autoDetect(false);
 }
@@ -60,9 +64,9 @@ function measure(hd) {
   r.tpl = Core.templateSize(pts, r.A, r.B);
   hd.r = r;
 }
-function newHold(mask, plane) { const id = S.nid++; const hd = { id, name: 'Hold ' + id, color: PAL[(id - 1) % PAL.length], mask, bb: Core.bbox(mask, S.w, S.h), edge: !!mask.edge, plane }; measure(hd); return hd; }
+function newHold(mask, plane) { const id = S.nid++; const hd = { id, name: 'Prise ' + id, color: PAL[(id - 1) % PAL.length], mask, bb: Core.bbox(mask, S.w, S.h), edge: !!mask.edge, plane }; measure(hd); return hd; }
 function addMask(mask, plane, mode) { // mode: new | add | sub
-  const bb = Core.bbox(mask, S.w, S.h); if (!bb && mode !== 'sub') return toast('Nothing selected there');
+  const bb = Core.bbox(mask, S.w, S.h); if (!bb && mode !== 'sub') return toast('Rien de sélectionné ici');
   snap();
   const wasNew = mode !== 'sub' && S.sel < 0;
   if (mode === 'new' || S.sel < 0) { S.holds.push(newHold(mask, plane)); S.sel = S.holds.length - 1; }
@@ -92,29 +96,29 @@ function takeFrom(keep, m, inherit) {
   S.holds = out; S.sel = out.indexOf(hk);
 }
 function autoDetect(undoable = true) {
-  if (!S.planes.length) return toast('No wall grid found in this photo');
+  if (!S.planes.length) return toast('Aucune grille trouvée sur cette photo');
   if (undoable) snap();
   const ms = Core.detectAll(S.P, S.planes, { step: step(), tol: +$('wtol').value, split: $('split').checked });
   let dropped = 0; const hs = [];
   S.nid = 1;
   for (const m of ms) { const hd = newHold(m, m.plane); if (hd.r && Core.isSurface(hd.r, hd.edge)) { dropped++; continue; } hs.push(hd); }
   hs.sort((a, b) => sizeKey(a) - sizeKey(b));
-  hs.forEach((hd, i) => { hd.id = i + 1; hd.name = 'Hold ' + (i + 1); hd.color = PAL[i % PAL.length]; }); S.nid = hs.length + 1;
+  hs.forEach((hd, i) => { hd.id = i + 1; hd.name = 'Prise ' + (i + 1); hd.color = PAL[i % PAL.length]; }); S.nid = hs.length + 1;
   S.holds = hs; S.sel = -1;
-  renderAll(); toast(hs.length + ' holds found' + (dropped ? `, ${dropped} panel edge${dropped > 1 ? 's' : ''} or surface${dropped > 1 ? 's' : ''} ignored` : ''));
+  renderAll(); toast(hs.length + (hs.length > 1 ? ' prises trouvées' : ' prise trouvée') + (dropped ? `, ${dropped} bord${dropped > 1 ? 's' : ''} de panneau ou surface${dropped > 1 ? 's' : ''} ignoré${dropped > 1 ? 's' : ''}` : ''));
 }
 const sizeKey = hd => !hd.r || !hd.r.tpl ? 1e9 : hd.r.tpl.monster ? 1e8 + hd.r.length : hd.r.tpl.size * 1000 + hd.r.length;
-const sizeText = hd => { const t = hd.r && hd.r.tpl; if (!t) return '—'; return t.monster ? 'monster' : (hd.edge ? '≥' : '') + t.size; };
+const sizeText = hd => { const t = hd.r && hd.r.tpl; if (!t) return '—'; return t.monster ? 'monstre' : (hd.edge ? '≥' : '') + t.size; };
 function sortedHolds() { return S.holds.map((hd, k) => [hd, k]).sort((p, q) => sizeKey(p[0]) - sizeKey(q[0])); }
 function rectMask(r) { const m = new Uint8Array(S.w * S.h); for (let y = Math.max(0, r[1] | 0); y <= Math.min(S.h - 1, r[3]); y++) for (let x = Math.max(0, r[0] | 0); x <= Math.min(S.w - 1, r[2]); x++) m[y * S.w + x] = 1; return m; }
 function holdAt(x, y) { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= S.w || y >= S.h) return -1; const p = y * S.w + x; for (let i = S.holds.length - 1; i >= 0; i--) if (S.holds[i].mask[p]) return i; return -1; }
 
 // ---------- start screen: four capture tips, each a short looping sketch ----------
 const TIPS = [
-  ['Frame the whole hold', 'Leave some wall around it on every side.'],
-  ['Face the wall', 'Hold the phone parallel to the wall, not at an angle.'],
-  ['Keep the grid visible', 'The wall’s holes around the hold give the scale.'],
-  ['Nothing in front', 'Move ropes, quickdraws and people out of the shot.']];
+  ['Cadrez toute la prise', 'Laissez un peu de mur tout autour.'],
+  ['Face au mur', 'Tenez le téléphone parallèle au mur, pas de biais.'],
+  ['Gardez la grille visible', 'Les trous du mur autour de la prise donnent l’échelle.'],
+  ['Rien devant', 'Écartez cordes, dégaines et grimpeurs du cadre.']];
 function buildGuide() {
   const HOLD = 'M126 80C138 58 184 55 198 72C212 89 206 119 187 129C166 141 137 137 125 121C115 107 116 93 126 80Z';
   const under = (x, y) => x > 104 && x < 216 && y > 44 && y < 152;
@@ -132,7 +136,7 @@ function buildGuide() {
     v(2, `<g class="an wallg">${wall}${holes('h')}${hold}</g>` + ok)}${
     v(3, wall + lines + holes('hole', true) + hold + ok)}${
     v(4, wall + holes('h') + hold + rope + ok)}</svg>`;
-  $('gdots').innerHTML = TIPS.map((t, i) => `<button aria-label="Tip ${i + 1}: ${t[0]}"></button>`).join('');
+  $('gdots').innerHTML = TIPS.map((t, i) => `<button aria-label="Conseil ${i + 1} : ${t[0]}"></button>`).join('');
   [...$('gdots').children].forEach((b, i) => b.onclick = () => { showTip(i); restartGuide(); });
 }
 let tipI = 0, tipT = null;
@@ -142,7 +146,7 @@ function showTip(i) {
   $('gviz').querySelectorAll('.v').forEach((g, k) => g.classList.toggle('on', k === i));
   [...$('gdots').children].forEach((b, k) => b.setAttribute('aria-current', k === i));
 }
-function restartGuide() { clearInterval(tipT); tipT = calm() ? null : setInterval(() => showTip((tipI + 1) % TIPS.length), 4200); }
+function restartGuide() { clearInterval(tipT); tipT = calm() ? null : setInterval(() => showTip((tipI + 1) % TIPS.length), 2100); }
 // touch screens: a coarse pointer, or touch without hover (some browsers report neither query reliably)
 if (matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(hover: hover)').matches)) document.body.classList.add('touch');
 function startGuide() { if (!$('gviz').firstChild) buildGuide(); showTip(0); restartGuide(); }
@@ -172,7 +176,7 @@ function renderMasks() {
   if (!$('showMask').checked) return;
   const id = x.createImageData(S.w, S.h), d = id.data;
   S.holds.forEach((hd, k) => {
-    const c = hd.color, R = parseInt(c.slice(1, 3), 16), G = parseInt(c.slice(3, 5), 16), B = parseInt(c.slice(5, 7), 16), a = k === S.sel ? 150 : 95;
+    const c = hd.color, R = parseInt(c.slice(1, 3), 16), G = parseInt(c.slice(3, 5), 16), B = parseInt(c.slice(5, 7), 16), a = k === S.sel ? 150 : dimmed(hd) ? 25 : 95;
     for (let y = hd.bb.y0; y <= hd.bb.y1; y++) for (let xx = hd.bb.x0; xx <= hd.bb.x1; xx++) { const p = y * S.w + xx; if (hd.mask[p]) { d[4 * p] = R; d[4 * p + 1] = G; d[4 * p + 2] = B; d[4 * p + 3] = a; } }
   });
   x.putImageData(id, 0, 0);
@@ -209,16 +213,16 @@ function photoOverlay(x, u) {
     x.lineWidth = 2.2 * u; x.strokeStyle = '#ff3b30'; x.beginPath(); x.moveTo(o[0] - 6 * u, o[1] - 6 * u); x.lineTo(o[0] + 6 * u, o[1] + 6 * u); x.moveTo(o[0] + 6 * u, o[1] - 6 * u); x.lineTo(o[0] - 6 * u, o[1] + 6 * u); x.stroke();
   }
   S.holds.forEach((hd, k) => {
-    if (!hd.r) return; const [A, B, C, D] = hd.r.img, sel = k === S.sel;
+    if (!hd.r || (dimmed(hd) && k !== S.sel)) return; const [A, B, C, D] = hd.r.img, sel = k === S.sel;
     segs(x, A, B, C, D, hd.color, (sel ? 3.5 : 2.5) * u, u);
     holdLabels(x, A, B, C, D, hd, u);
   });
-  // selected hold outline while editing, so its border is easy to follow
-  if (S.editing && S.sel >= 0 && S.holds[S.sel]) { x.strokeStyle = '#fff'; x.lineWidth = 1.6 * u; x.setLineDash([5 * u, 4 * u]); const bb = S.holds[S.sel].bb; x.strokeRect(bb.x0 - 2 * u, bb.y0 - 2 * u, bb.x1 - bb.x0 + 1 + 4 * u, bb.y1 - bb.y0 + 1 + 4 * u); x.setLineDash([]); }
+  // selected hold outline while editing or when its panel is open, so it is easy to find
+  if ((S.editing || isTouch()) && !S.touchDraw && S.sel >= 0 && S.holds[S.sel]) { x.strokeStyle = '#fff'; x.lineWidth = 1.6 * u; x.setLineDash([5 * u, 4 * u]); const bb = S.holds[S.sel].bb; x.strokeRect(bb.x0 - 2 * u, bb.y0 - 2 * u, bb.x1 - bb.x0 + 1 + 4 * u, bb.y1 - bb.y0 + 1 + 4 * u); x.setLineDash([]); }
   const D = S.drag;
   if (D && !D.pan && D.moved && activeTool() === 'box') { const [a, b, c, d] = D.r; x.strokeStyle = D.erase ? '#ff3b30' : '#ff5a1f'; x.lineWidth = 2 * u; x.setLineDash([6 * u, 4 * u]); x.strokeRect(a, b, c - a, d - b); x.setLineDash([]); }
   if (S.poly.length) {
-    const er = eraseNow(); x.strokeStyle = er ? '#ff3b30' : '#ff5a1f'; x.fillStyle = er ? 'rgba(255,59,48,.18)' : 'rgba(255,90,31,.15)'; x.lineWidth = 2 * u; x.beginPath();
+    const er = !S.touchDraw && eraseNow(); x.strokeStyle = er ? '#ff3b30' : '#ff5a1f'; x.fillStyle = er ? 'rgba(255,59,48,.18)' : 'rgba(255,90,31,.15)'; x.lineWidth = 2 * u; x.beginPath();
     S.poly.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); if (S.hover && !S.lasso) x.lineTo(...S.hover); x.fill(); x.stroke();
     if (!S.lasso) for (const p of S.poly) { x.beginPath(); x.arc(p[0], p[1], 3.5 * u, 0, 7); x.fillStyle = x.strokeStyle; x.fill(); }
   }
@@ -253,8 +257,8 @@ function holdLabels(x, A, B, C, D, hd, u) {
   // put each label on the half of its segment away from where AB and CD cross
   const ab = [B[0] - A[0], B[1] - A[1]], L2 = ab[0] ** 2 + ab[1] ** 2 || 1, tAB = ((C[0] - A[0]) * ab[0] + (C[1] - A[1]) * ab[1]) / L2;
   const side = P => Math.abs((P[0] - A[0]) * ab[1] - (P[1] - A[1]) * ab[0]), sCD = side(C) / ((side(C) + side(D)) || 1);
-  if (Math.sqrt(L2) > 40 * u) alongLabel(x, A, B, `${ge}${f1(r.length)} cm`, tAB < 0.5 ? 0.76 : 0.24, -1, u);
-  if (Math.hypot(D[0] - C[0], D[1] - C[1]) > 40 * u) alongLabel(x, C, D, `${ge}${f1(r.width)} cm`, sCD < 0.5 ? 0.76 : 0.24, 1, u);
+  if (Math.sqrt(L2) > 40 * u) alongLabel(x, A, B, `${ge}${fr1(r.length)} cm`, tAB < 0.5 ? 0.76 : 0.24, -1, u);
+  if (Math.hypot(D[0] - C[0], D[1] - C[1]) > 40 * u) alongLabel(x, C, D, `${ge}${fr1(r.width)} cm`, sCD < 0.5 ? 0.76 : 0.24, 1, u);
   // hold number just past the end of AB opposite the length label
   const L = Math.sqrt(L2), dir = [ab[0] / L, ab[1] / L], end = tAB < 0.5 ? A : B, sg = tAB < 0.5 ? -1 : 1, pos = [end[0] + sg * dir[0] * 14 * u, end[1] + sg * dir[1] * 14 * u];
   x.font = `600 ${15 * u}px Barlow, sans-serif`; const tw = x.measureText(t).width + 10 * u;
@@ -269,24 +273,26 @@ function segs(x, A, B, C, D, col, lw, u) {
   for (const P of [A, B, C, D]) { x.beginPath(); x.arc(P[0], P[1], lw * 1.3, 0, 7); x.fillStyle = col; x.fill(); x.strokeStyle = 'rgba(0,0,0,.7)'; x.lineWidth = u; x.stroke(); }
 }
 function renderStats() {
-  if (!S.P) { $('gstat').innerHTML = '<div class="plrow"><span>No photo yet</span></div>'; return; }
-  const T = $('tester').checked, bad = !S.planes.length ? 'No wall grid found. Take the photo again facing the wall, with more of its holes visible and nothing in front.' : S.planes.some(pl => pl.G.rms >= 0.6) ? 'The wall grid is uncertain, so sizes may be off. Retake the photo facing the wall if you can.' : '';
+  if (!S.P) { $('gstat').innerHTML = '<div class="plrow"><span>Pas encore de photo</span></div>'; return; }
+  const T = $('tester').checked, bad = !S.planes.length ? 'Aucune grille de trous trouvée. Reprenez la photo face au mur, avec plus de trous visibles et rien devant.' : S.planes.some(pl => pl.G.rms >= 0.6) ? 'La grille du mur est incertaine : les tailles peuvent être faussées. Reprenez la photo face au mur si possible.' : '';
   $('gbanner').hidden = T || !bad; $('gbanner').textContent = bad;
-  if (!S.planes.length) { $('gstat').innerHTML = `<div class="plrow"><b class="bad">No 20 cm hole grid found.</b> <span>${T ? 'Turn on Edit and use Edit holes to click a few holes, or change the hole contrast.' : 'Take the photo again with more of the wall’s holes visible and nothing in front of the wall.'}</span></div>`; return; }
+  if (!S.planes.length) { $('gstat').innerHTML = `<div class="plrow"><b class="bad">Aucune grille de trous de 20 cm trouvée.</b> <span>${T ? 'Passez en mode Modifier et utilisez Trous pour cliquer quelques trous, ou changez le contraste des trous.' : 'Reprenez la photo avec plus de trous visibles et rien devant le mur.'}</span></div>`; return; }
   if (!T) { $('gstat').innerHTML = S.planes.map((pl, i) => { const ok = pl.G.rms < 0.6;
-      return `<div class="plrow">${S.planes.length > 1 ? `<span class="pl" style="background:${PCOL[i % PCOL.length]}">${i + 1}</span>` : ''}<b class="${ok ? '' : 'bad'}">${ok ? 'Wall grid found' : 'Wall grid found, but uncertain'}</b><span>${pl.G.n} holes${ok ? '' : ' · check the grid lines on the photo'}</span></div>`; }).join(''); return; }
+      return `<div class="plrow">${S.planes.length > 1 ? `<span class="pl" style="background:${PCOL[i % PCOL.length]}">${i + 1}</span>` : ''}<b class="${ok ? '' : 'bad'}">${ok ? 'Grille trouvée' : 'Grille trouvée, mais incertaine'}</b><span>${pl.G.n} trous${ok ? '' : ' · vérifiez les lignes de la grille sur la photo'}</span></div>`; }).join(''); return; }
   $('gstat').innerHTML = S.planes.map((pl, i) => { const G = pl.G, ok = G.rms < 0.6, ps = G.pose;
-    return `<div class="plrow"><span class="pl" style="background:${PCOL[i % PCOL.length]}">${i + 1}</span><b>${G.n} holes</b><b class="${ok ? '' : 'bad'}">${G.rms.toFixed(2)} cm RMS</b><span>${G.rmsPx.toFixed(1)} px · camera ≈ ${(ps.dist / 100).toFixed(1)} m${ps.est ? '' : ' (assumed focal)'}${G.k1 ? ' · lens k₁ ' + G.k1.toFixed(3) : ''}${pl.sdir ? ' · shadow colour learned' : ''}</span></div>`; }).join('');
+    return `<div class="plrow"><span class="pl" style="background:${PCOL[i % PCOL.length]}">${i + 1}</span><b>${G.n} trous</b><b class="${ok ? '' : 'bad'}">${fr(G.rms, 2)} cm RMS</b><span>${fr(G.rmsPx, 1)} px · caméra ≈ ${fr(ps.dist / 100, 1)} m${ps.est ? '' : ' (focale supposée)'}${G.k1 ? ' · objectif k₁ ' + fr(G.k1, 3) : ''}${pl.sdir ? ' · couleur d’ombre apprise' : ''}</span></div>`; }).join('');
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const f1 = v => v.toFixed(1);
+const f1 = v => v.toFixed(1), fr = (v, d) => v.toFixed(d).replace('.', ','), fr1 = v => fr(v, 1);
 function renderList() {
-  if (!S.holds.length) { $('list').innerHTML = '<div class="empty">No holds yet. Turn on Edit, then press Detect all holds or draw around a hold.</div>'; return; }
-  const multi = S.planes.length > 1, T = $('tester').checked;
-  $('list').innerHTML = `<div class="scroll"><table><thead><tr><th>Hold</th><th title="Mistigrip calibre template size">Size</th><th>Length</th><th>Width</th>${T ? '<th>Angle</th><th title="Angle between the line of sight and the wall normal at the hold">View</th><th>Centre</th>' : ''}<th class="edit"></th></tr></thead><tbody>${
-    sortedHolds().map(([hd, k]) => { const r = hd.r, t = r && r.tpl; return `<tr data-k="${k}" class="${k === S.sel ? 'sel' : ''}"><td><span class="sw" style="background:${hd.color}"></span>${esc(hd.name)}${multi && hd.plane >= 0 ? ` <span class="pl" style="background:${PCOL[hd.plane % PCOL.length]}">${hd.plane + 1}</span>` : ''}${hd.edge ? ' <span class="cut" title="Touches the photo edge or a panel boundary: sizes are lower bounds">cut</span>' : ''}</td>${
-      r ? `<td title="${t ? (t.monster ? 'Longer than 130 cm: priced on quote' : `calibre ${t.cal} from the length${t.zone ? `, +${t.zone} for the width (${t.zone === 1 ? 'orange' : 'green'} zone)` : ''}`) : ''}"><b>${sizeText(hd)}</b>${T && t && !t.monster && t.zone ? ` <span class="mute">(${t.cal}+${t.zone})</span>` : ''}</td><td>${hd.edge ? '≥' : ''}${f1(r.length)}</td><td>${hd.edge ? '≥' : ''}${f1(r.width)}</td>${T ? `<td>${f1(-r.angle)}°</td><td title="≈ +${r.infl.toFixed(2)} cm per cm of thickness">${r.view.toFixed(0)}°</td><td>${f1(r.cx)}, ${f1(r.cy)}</td>` : ''}` : `<td colspan="${T ? 6 : 3}">no wall plane here</td>`}<td class="edit"><button data-del="${k}" aria-label="Delete ${esc(hd.name)}">✕</button></td></tr>`; }).join('')
-  }</tbody></table></div><div class="hint">Sorted from the smallest to the biggest template size (Mistigrip calibre gauge: calibre from the length, plus 1 or 2 when the width reaches the orange or green zone). Length = solid line, width = dashed line, in cm.${T ? ` Angle of AB; centre = midpoint of AB${multi ? ', in its plane' : ''}. View = viewing angle at the hold.` : ''} Holds marked “cut” run past the photo edge or a panel boundary, so their sizes are lower bounds.</div>`;
+  if (!S.holds.length) { $('list').innerHTML = `<div class="empty">${isTouch() ? 'Aucune prise trouvée. Touchez « Ajouter une prise » pour en entourer une.' : 'Aucune prise pour l’instant. Passez en mode Modifier, puis Détecter toutes les prises ou entourez une prise.'}</div>`; return; }
+  const multi = S.planes.length > 1, T = $('tester').checked, open = !isTouch() || S.listOpen;
+  const table = `<div class="scroll"><table><thead><tr><th>Prise</th><th title="Taille de gabarit Mistigrip (calibre)">Taille</th><th>Longueur</th><th>Largeur</th>${T ? '<th>Angle</th><th title="Angle entre la ligne de visée et la normale au mur au niveau de la prise">Vue</th><th>Centre</th>' : ''}<th class="edit"></th></tr></thead><tbody>${
+    sortedHolds().map(([hd, k]) => { const r = hd.r, t = r && r.tpl; return `<tr data-k="${k}" class="${k === S.sel ? 'sel' : ''}"><td><span class="sw" style="background:${hd.color}"></span>${esc(hd.name)}${multi && hd.plane >= 0 ? ` <span class="pl" style="background:${PCOL[hd.plane % PCOL.length]}">${hd.plane + 1}</span>` : ''}${hd.edge ? ' <span class="cut" title="Touche le bord de la photo ou d’un panneau : tailles minimales">coupée</span>' : ''}</td>${
+      r ? `<td title="${t ? (t.monster ? 'Plus de 130 cm : sur devis' : `calibre ${t.cal} d’après la longueur${t.zone ? `, +${t.zone} pour la largeur (zone ${t.zone === 1 ? 'orange' : 'verte'})` : ''}`) : ''}"><b>${sizeText(hd)}</b>${T && t && !t.monster && t.zone ? ` <span class="mute">(${t.cal}+${t.zone})</span>` : ''}</td><td>${hd.edge ? '≥' : ''}${fr1(r.length)}</td><td>${hd.edge ? '≥' : ''}${fr1(r.width)}</td>${T ? `<td>${fr1(-r.angle)}°</td><td title="≈ +${fr(r.infl, 2)} cm par cm d’épaisseur">${r.view.toFixed(0)}°</td><td>${fr1(r.cx)} ; ${fr1(r.cy)}</td>` : ''}` : `<td colspan="${T ? 6 : 3}">pas de plan de mur ici</td>`}<td class="edit"><button data-del="${k}" aria-label="Supprimer ${esc(hd.name)}">✕</button></td></tr>`; }).join('')
+  }</tbody></table></div><div class="hint">Classées de la plus petite à la plus grande taille de gabarit (gabarit de calibrage Mistigrip : calibre d’après la longueur, plus 1 ou 2 quand la largeur atteint la zone orange ou verte). Longueur = trait plein, largeur = pointillés, en cm.${T ? ` Angle de AB ; centre = milieu de AB${multi ? ', dans son plan' : ''}. Vue = angle de vue au niveau de la prise.` : ''} Les prises marquées « coupée » dépassent du bord de la photo ou d’un panneau : leurs tailles sont des minimums.</div>`;
+  $('list').innerHTML = isTouch() ? `<details id="listFold"${open ? ' open' : ''}><summary>Liste détaillée</summary>${table}</details>` : table;
+  const d = $('listFold'); if (d) d.ontoggle = () => { S.listOpen = d.open; };
 }
 // ---------- rectified view: the same stage, flattened onto one wall plane ----------
 function rectView() {
@@ -312,7 +318,7 @@ function warpRect() {
   xi.clearRect(0, 0, W, H); xi.putImageData(im, 0, 0); xm.clearRect(0, 0, W, H); xm.putImageData(mm, 0, 0);
 }
 function setRect(on) {
-  if (on && !S.planes.length) { $('rectify').checked = false; return toast('No wall grid to flatten onto'); }
+  if (on && !S.planes.length) { $('rectify').checked = false; return toast('Aucune grille sur laquelle redresser'); }
   if (on && S.editing) setEdit(false, true);
   S.rect = on; $('rectify').checked = on; S.poly = []; S.drag = null;
   $('rpl').hidden = !on || S.planes.length < 2;
@@ -322,22 +328,22 @@ function setRect(on) {
 
 // ---------- mode, tools, hints ----------
 S.editing = false; S.tool = 'select'; S.op = 'add'; S.lasso = false; S.spacePan = false; S.alt = false;
-const activeTool = () => (S.rect || !S.editing) ? 'view' : S.tool;
+const activeTool = () => S.touchDraw ? 'outline' : (S.rect || !S.editing) ? 'view' : S.tool;
 const eraseNow = () => (S.op === 'erase') !== S.alt;
-const COMMON = ' Hold <kbd>Alt</kbd> to switch between Add and Erase, <kbd>Space</kbd>+drag or right-drag to move the view, scroll to zoom. <kbd>Esc</kbd> deselects.';
+const COMMON = ' Maintenez <kbd>Alt</kbd> pour passer d’Ajouter à Effacer, <kbd>Espace</kbd>+glisser ou clic droit pour déplacer la vue, molette pour zoomer. <kbd>Échap</kbd> désélectionne.';
 const HINTS = {
-  view: 'Scroll to zoom, drag to move around, click a hold to select it. Turn on <b>Edit</b> to fix an outline.',
-  select: 'Click a hold to select it, click empty wall to deselect. Drag to move around, scroll to zoom. Then pick a tool: <b>Outline</b> to draw around a hold, <b>Box</b> to find a hold inside a box.',
-  outline: 'Drag around the hold to draw its outline; a click selects a hold. No need to be precise: the outline is fitted to the hold’s edge. Hold <kbd>Shift</kbd> when closing to keep it exactly as drawn; Erase always cuts exactly along your line.' + COMMON,
-  box: 'Drag a box around a hold, with a little wall margin: the hold is found inside it; a click selects a hold. With no hold selected, the box makes new holds (one per hold inside); with one selected, it adds to it or cuts the box out of it.' + COMMON,
-  hole: 'Click a hole to exclude it from the fit (red cross), click the cross to restore it. Click empty wall to add a missed hole. All planes refit at once.',
-  rect: 'Rectified view: the photo flattened onto the wall plane, so the grid is square and distances are true to scale. Scroll to zoom, drag to move, click a hold to select it. Switch back to Photo to edit.'
+  view: 'Molette pour zoomer, glissez pour vous déplacer, cliquez sur une prise pour la sélectionner. Passez en mode <b>Modifier</b> pour corriger un contour.',
+  select: 'Cliquez sur une prise pour la sélectionner, sur le mur pour désélectionner. Glissez pour vous déplacer, molette pour zoomer. Puis choisissez un outil : <b>Contour</b> pour entourer une prise, <b>Cadre</b> pour trouver une prise dans un cadre.',
+  outline: 'Glissez autour de la prise pour tracer son contour ; un clic sélectionne une prise. Inutile d’être précis : le contour s’ajuste au bord de la prise. Maintenez <kbd>Maj</kbd> en fermant pour le garder tel que tracé ; Effacer coupe toujours exactement le long de votre trait.' + COMMON,
+  box: 'Tracez un cadre autour d’une prise, avec un peu de mur autour : la prise est trouvée à l’intérieur ; un clic sélectionne une prise. Sans prise sélectionnée, le cadre crée de nouvelles prises (une par prise à l’intérieur) ; avec une prise sélectionnée, il l’agrandit ou en retire le cadre.' + COMMON,
+  hole: 'Cliquez sur un trou pour l’exclure de l’ajustement (croix rouge), sur la croix pour le rétablir. Cliquez sur le mur pour ajouter un trou manqué. Tous les plans sont réajustés.',
+  rect: 'Vue redressée : la photo projetée sur le plan du mur, la grille est carrée et les distances à l’échelle. Molette pour zoomer, glissez pour vous déplacer, cliquez sur une prise pour la sélectionner. Revenez à Photo pour modifier.'
 };
 function hintHTML() {
-  if (S.rect) return HINTS.rect; if (!S.editing) return document.body.classList.contains('touch') ? 'Pinch to zoom, drag to move around, double-tap to zoom in or back out. Tap a hold to select it.' : HINTS.view;
+  if (S.rect) return HINTS.rect; if (!S.editing) return document.body.classList.contains('touch') ? (S.touchDraw ? 'Entourez la prise du doigt.' : 'Pincez pour zoomer, glissez pour vous déplacer, touchez deux fois pour zoomer ou revenir. Touchez une prise pour voir sa taille.') : HINTS.view;
   const t = S.tool; if (t === 'select' || t === 'hole') return HINTS[t];
   const h = S.holds[S.sel];
-  return (h ? `<b>Editing ${esc(h.name)}.</b> ${S.op === 'erase' ? 'Erase removes from it.' : 'Add grows it; pixels taken from other holds leave them.'} ` : `<b>No hold selected:</b> ${S.op === 'erase' ? 'select one to erase from.' : 'Add makes a new hold.'} `) + HINTS[t];
+  return (h ? `<b>Modification de ${esc(h.name)}.</b> ${S.op === 'erase' ? 'Effacer en retire des pixels.' : 'Ajouter l’agrandit ; les pixels pris à d’autres prises les quittent.'} ` : `<b>Aucune prise sélectionnée :</b> ${S.op === 'erase' ? 'sélectionnez-en une à effacer.' : 'Ajouter crée une nouvelle prise.'} `) + HINTS[t];
 }
 function setCursor() { const t = activeTool(); cDraw.style.cursor = S.drag && S.drag.pan && S.drag.moved ? 'grabbing' : S.spacePan || t === 'view' || t === 'select' ? 'grab' : 'crosshair'; }
 function setTool(t) {
@@ -355,21 +361,88 @@ function setEdit(on, quiet) {
   if (!quiet) renderAll();
 }
 // numbers follow the list: smallest template size first (colours stay with their hold)
-function renumber() { sortedHolds().forEach(([hd], i) => { hd.id = i + 1; hd.name = 'Hold ' + (i + 1); }); S.nid = S.holds.length + 1; }
+function renumber() { sortedHolds().forEach(([hd], i) => { hd.id = i + 1; hd.name = 'Prise ' + (i + 1); }); S.nid = S.holds.length + 1; }
 function renderAll() {
   renumber();
   if (!S.P) { renderStats(); renderList(); drawOverlay(); $('hint').innerHTML = HINTS.view; return; }
   if (S.rect) warpRect(); else renderMasks();
-  applyView(); renderStats(); renderList(); $('hint').innerHTML = hintHTML(); $('delHold').disabled = S.sel < 0; setCursor();
+  applyView(); renderStats(); renderSizes(); renderList(); renderSheet(); $('hint').innerHTML = hintHTML(); $('delHold').disabled = S.sel < 0; setCursor();
 }
+
+// ---------- phones: size summary, hold panel, finger redraw ----------
+const isTouch = () => document.body.classList.contains('touch');
+const sizeGroup = hd => sizeText(hd);
+const dimmed = hd => S.hi != null && sizeGroup(hd) !== S.hi;
+function renderSizes() {
+  const g = new Map(); for (const [hd] of sortedHolds()) { if (!hd.r) continue; const k = sizeGroup(hd); g.set(k, (g.get(k) || 0) + 1); }
+  if (S.hi != null && !g.has(S.hi)) S.hi = null;
+  const n = S.holds.length;
+  $('sizes').innerHTML = !n ? '' : `<p class="sz-total"><b>${n} prise${n > 1 ? 's' : ''}</b> · par taille de gabarit</p><div class="chips">${[...g].map(([k, c]) =>
+    `<button class="chip${S.hi === k ? ' on' : ''}" data-size="${esc(k)}" aria-pressed="${S.hi === k}"><span>${k === 'monstre' ? 'Monstre' : 'Taille ' + esc(k)}</span><b>× ${c}</b></button>`).join('')}</div><p class="hint">Touchez une taille pour voir ces prises sur la photo.</p>`;
+}
+function zoomTo(hd) {
+  if (S.rect || !hd) return; const r = stageR(), b = r.width / cImg.width, bb = hd.bb;
+  const z = Math.min(6, Math.max(1, Math.min(r.width * 0.55 / ((bb.x1 - bb.x0 + 1) * b), r.height * 0.55 / ((bb.y1 - bb.y0 + 1) * b))));
+  Z.z = z; Z.tx = r.width / 2 - (bb.x0 + bb.x1 + 1) / 2 * b * z; Z.ty = r.height / 2 - (bb.y0 + bb.y1 + 1) / 2 * b * z; applyView();
+}
+const toStage = () => $('stage').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+function renderSheet() {
+  const sh = $('sheet'), td = S.touchDraw, hd = S.holds[S.sel], show = isTouch() && !S.rect && (td || hd);
+  sh.hidden = !show; document.body.classList.toggle('sheet-open', !!show); if (!show) return;
+  requestAnimationFrame(() => document.body.style.setProperty('--sheet-h', sh.offsetHeight + 'px'));
+  if (td) {
+    sh.innerHTML = `<div class="sh-head"><b>${td.mode === 'add' ? 'Nouvelle prise' : 'Redessiner ' + esc(hd ? hd.name : '')}</b><button class="x" data-sh="cancel" aria-label="Annuler">✕</button></div>
+      <p class="sh-why">Entourez la prise du doigt, sans lever le doigt. Pas besoin d’être précis : le contour s’ajuste au bord de la prise. Deux doigts pour zoomer.</p>
+      <div class="sh-act"><button data-sh="cancel">Annuler</button></div>`;
+    return;
+  }
+  const r = hd.r, t = r && r.tpl, ge = hd.edge ? '≥ ' : '';
+  sh.innerHTML = `<div class="sh-head"><span class="sw" style="background:${hd.color}"></span><b>${esc(hd.name)}</b><button class="x" data-sh="close" aria-label="Fermer">✕</button></div>
+    ${r ? `<div class="sh-size"><span>Taille</span><b>${t && t.monster ? 'Monstre' : esc(sizeText(hd))}</b></div>
+    <div class="sh-dims"><span>Longueur <b>${ge}${fr1(r.length)} cm</b></span><span>Largeur <b>${ge}${fr1(r.width)} cm</b></span></div>
+    <p class="sh-why">${t ? (t.monster ? 'Plus de 130 cm : sur devis.' : `Calibre ${t.cal} d’après la longueur${t.zone ? `, +${t.zone} pour la largeur (zone ${t.zone === 1 ? 'orange' : 'verte'})` : ''}.`) : ''}</p>
+    ${hd.edge ? '<p class="sh-warn">Prise coupée par le bord de la photo : ces mesures sont des minimums. Reprenez la photo avec toute la prise.</p>' : ''}` : '<p class="sh-why">Cette prise est en dehors du mur mesuré.</p>'}
+    <div class="sh-act"><button data-sh="redraw">Redessiner</button><button data-sh="del" class="danger">Supprimer</button></div>`;
+  // keep the hold visible above the panel
+  if (!S.rect && hd.bb) { const sr = stageR(), b = sr.width / cImg.width * Z.z, bottom = sr.top + Z.ty + (hd.bb.y1 + 1) * b, lim = innerHeight - sh.offsetHeight - 12;
+    if (bottom > lim) scrollBy({ top: Math.min(bottom - lim, Math.max(0, sr.top + Z.ty + hd.bb.y0 * b - 12)), behavior: calm() ? 'auto' : 'smooth' }); }
+}
+function startTouchDraw(mode) {
+  if (!S.planes.length) return toast('Aucune grille trouvée sur cette photo');
+  if (mode === 'add') S.sel = -1; S.touchDraw = { mode }; S.poly = []; S.lasso = false; toStage(); renderAll();
+}
+function touchClose() {
+  const td = S.touchDraw, poly = S.poly; S.poly = []; S.lasso = false;
+  if (poly.length < 3) { drawOverlay(); return; }
+  const raw = Core.polyMask(poly, S.w, S.h), c = centroid(raw), keep = td.mode === 'redraw' ? S.holds[S.sel] : null, pi = keep ? keep.plane : planeAt(c[0], c[1], raw);
+  if (pi < 0) { drawOverlay(); return toast('C’est en dehors du mur mesuré'); }
+  const taken = new Uint8Array(S.w * S.h); S.holds.forEach(hd => { if (hd === keep) return; const b = hd.bb; for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (hd.mask[y * S.w + x]) taken[y * S.w + x] = 1; });
+  const res = Core.outlineSeg(S.P, poly, FIT_PX / (stageR().width / S.w * Z.z), Core.segOptFor(S.planes[pi], step(), +$('wtol').value), taken), m = res ? res.mask : raw, bb = Core.bbox(m, S.w, S.h);
+  if (!bb) { drawOverlay(); return toast('Rien trouvé ici'); }
+  m.edge = bb.x0 <= 1 || bb.y0 <= 1 || bb.x1 >= S.w - 2 || bb.y1 >= S.h - 2;
+  snap();
+  if (keep) { const n = { ...keep, mask: m, bb, edge: m.edge }; measure(n); S.holds[S.sel] = n; takeFrom(S.sel, m, false); }
+  else { S.holds.push(newHold(m, pi)); S.sel = S.holds.length - 1; takeFrom(S.sel, m, true); }
+  S.touchDraw = null; renderAll();
+  toast(res && res.snapped ? 'Contour ajusté au bord de la prise' : 'Pas de bord net : contour gardé tel que tracé', { label: 'Annuler', fn: undo });
+}
+$('sheet').addEventListener('click', e => {
+  const a = e.target.closest('[data-sh]'); if (!a) return; const k = a.dataset.sh;
+  if (k === 'close') { S.sel = -1; renderAll(); }
+  else if (k === 'cancel') { S.touchDraw = null; S.poly = []; S.lasso = false; renderAll(); }
+  else if (k === 'redraw') startTouchDraw('redraw');
+  else if (k === 'del') { const name = S.holds[S.sel].name; snap(); S.holds.splice(S.sel, 1); S.sel = -1; renderAll(); toast(name + ' supprimée', { label: 'Annuler', fn: undo }); }
+});
+$('addHold').onclick = () => startTouchDraw('add');
+$('sizes').addEventListener('click', e => { const c = e.target.closest('[data-size]'); if (!c) return; const k = c.dataset.size; S.hi = S.hi === k ? null : k; if (S.hi != null) S.sel = -1; if (S.hi != null && isTouch()) { resetView(); toStage(); } renderAll(); });
 
 // ---------- edits (Edit mode only) ----------
 function centroid(m) { let sx = 0, sy = 0, n = 0; const b = Core.bbox(m, S.w, S.h); if (!b) return [0, 0]; for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (m[y * S.w + x]) { sx += x; sy += y; n++; } return [sx / n, sy / n]; }
 function applyEdit(m, erase) {
   if (!S.editing) return;
-  if (erase) { if (S.sel < 0) { drawOverlay(); return toast('Select a hold to erase from'); } return addMask(m, S.holds[S.sel].plane, 'sub'); }
+  if (erase) { if (S.sel < 0) { drawOverlay(); return toast('Sélectionnez une prise à effacer'); } return addMask(m, S.holds[S.sel].plane, 'sub'); }
   const c = centroid(m), pi = S.sel >= 0 ? S.holds[S.sel].plane : planeAt(c[0], c[1], m);
-  if (S.sel < 0 && pi < 0) { drawOverlay(); return toast('That is outside every fitted wall plane'); }
+  if (S.sel < 0 && pi < 0) { drawOverlay(); return toast('C’est en dehors de tout plan de mur ajusté'); }
   addMask(m, pi, S.sel >= 0 ? 'add' : 'new');
 }
 function deleteSel() { if (!S.editing || S.sel < 0) return; snap(); S.holds.splice(S.sel, 1); S.sel = -1; renderAll(); }
@@ -386,8 +459,8 @@ function closePoly(asDrawn) {
   const res = Core.outlineSeg(S.P, poly, FIT_PX / (stageR().width / S.w * Z.z), Core.segOptFor(S.planes[pi], step(), +$('wtol').value), taken);
   if (!res) return applyEdit(raw, false);
   applyEdit(res.mask, false);
-  if (!res.snapped) toast('No clear hold edge there: your outline was kept as drawn');
-  else if (S.holds[S.sel]) toast(S.holds[S.sel].name + ' fitted to the hold edge');
+  if (!res.snapped) toast('Pas de bord net ici : votre contour est gardé tel que tracé');
+  else if (S.holds[S.sel]) toast(S.holds[S.sel].name + ' ajustée au bord de la prise');
 }
 function holeClick(p) {
   const tol = Math.max(S.w, S.h) / 90 / Z.z; snap();
@@ -399,13 +472,13 @@ function holeClick(p) {
   refit();
 }
 function boxEdit(D) {
-  if (D.erase) { if (S.sel < 0) { drawOverlay(); return toast('Select a hold to erase from'); } return addMask(rectMask(D.r), S.holds[S.sel].plane, 'sub'); }
-  const pi = S.sel >= 0 ? S.holds[S.sel].plane : planeAt((D.r[0] + D.r[2]) / 2, (D.r[1] + D.r[3]) / 2); if (pi < 0) { drawOverlay(); return toast('That box is outside every fitted wall plane'); }
-  const o = Core.segOptFor(S.planes[pi], step(), +$('wtol').value), m = Core.boxSeg(S.P, D.r, o); if (!m) { drawOverlay(); return toast('Nothing found in that box'); }
+  if (D.erase) { if (S.sel < 0) { drawOverlay(); return toast('Sélectionnez une prise à effacer'); } return addMask(rectMask(D.r), S.holds[S.sel].plane, 'sub'); }
+  const pi = S.sel >= 0 ? S.holds[S.sel].plane : planeAt((D.r[0] + D.r[2]) / 2, (D.r[1] + D.r[3]) / 2); if (pi < 0) { drawOverlay(); return toast('Ce cadre est en dehors de tout plan de mur ajusté'); }
+  const o = Core.segOptFor(S.planes[pi], step(), +$('wtol').value), m = Core.boxSeg(S.P, D.r, o); if (!m) { drawOverlay(); return toast('Rien trouvé dans ce cadre'); }
   if (S.sel >= 0) return addMask(m, pi, 'add');
-  const parts = $('split').checked ? Core.splitByColour(S.P, m, o) : [m]; if (!parts.length) { drawOverlay(); return toast('Nothing found in that box'); }
+  const parts = $('split').checked ? Core.splitByColour(S.P, m, o) : [m]; if (!parts.length) { drawOverlay(); return toast('Rien trouvé dans ce cadre'); }
   snap(); const h0 = S.hist.length; parts.forEach(q => { addMask(q, pi, 'new'); S.sel = -1; }); S.hist.length = h0; S.sel = S.holds.length - 1; renderAll();
-  toast(parts.length > 1 ? parts.length + ' holds in that box' : S.holds[S.sel].name + ' drawn');
+  toast(parts.length > 1 ? parts.length + ' prises dans ce cadre' : S.holds[S.sel].name + ' tracée');
 }
 
 // ---------- pointer: pan, pinch, tools ----------
@@ -449,7 +522,8 @@ function endPointer(e, cancel) {
   const t = activeTool(), p = pos(e);
   if (t === 'box') { if (D.moved) boxEdit(D); else { S.sel = holdAt(...p); renderAll(); } }
   else if (t === 'outline') {
-    if (S.lasso) return closePoly(e.shiftKey);
+    if (S.lasso) return S.touchDraw ? touchClose() : closePoly(e.shiftKey);
+    if (S.touchDraw) return;
     S.poly = []; S.sel = holdAt(...p); renderAll(); // a click selects
   } else if (t === 'hole') holeClick(p);
 }
@@ -475,7 +549,7 @@ document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z') { if (S.editing) { e.preventDefault(); undo(); } return; }
   if (e.ctrlKey || e.metaKey) return;
-  if (k === 'escape') { if (S.poly.length) { S.poly = []; S.lasso = false; drawOverlay(); } else if (S.sel >= 0) { S.sel = -1; renderAll(); } }
+  if (k === 'escape') { if (S.touchDraw) { S.touchDraw = null; S.poly = []; S.lasso = false; renderAll(); } else if (S.poly.length) { S.poly = []; S.lasso = false; drawOverlay(); } else if (S.sel >= 0) { S.sel = -1; renderAll(); } }
   else if ((k === 'delete' || k === 'backspace') && S.editing && S.sel >= 0) { e.preventDefault(); deleteSel(); }
   else if (k === 'e') setEdit(!S.editing);
   else if (k === 'r') setRect(!S.rect);
@@ -506,17 +580,18 @@ $('wtol').oninput = () => { $('wv').textContent = (+$('wtol').value).toFixed(2);
 $('contrast').oninput = () => { $('cv').textContent = contrastOpt() === 'auto' ? 'auto' : $('contrast').value; };
 $('contrast').onchange = () => { if (S.P) { snap(); refit(); } };
 $('rplane').onchange = () => { S.rplane = +$('rplane').value; Z.z = 1; Z.tx = 0; Z.ty = 0; renderAll(); };
-$('clear').onclick = () => { if (!S.editing || !S.holds.length) return; snap(); S.holds = []; S.sel = -1; renderAll(); toast('Cleared. Undo restores them.'); };
+$('clear').onclick = () => { if (!S.editing || !S.holds.length) return; snap(); S.holds = []; S.sel = -1; renderAll(); toast('Prises effacées', { label: 'Annuler', fn: undo }); };
 $('list').addEventListener('click', e => {
   const del = e.target.closest('[data-del]'); if (del) { if (!S.editing) return; snap(); S.holds.splice(+del.dataset.del, 1); S.sel = -1; renderAll(); return; }
-  const tr = e.target.closest('tr[data-k]'); if (tr) { S.sel = +tr.dataset.k; const pl = S.holds[S.sel].plane; if (S.rect && pl >= 0 && pl !== S.rplane) { S.rplane = pl; $('rplane').value = pl; Z.z = 1; Z.tx = 0; Z.ty = 0; } renderAll(); }
+  const tr = e.target.closest('tr[data-k]'); if (tr) { S.sel = +tr.dataset.k; const pl = S.holds[S.sel].plane; if (S.rect && pl >= 0 && pl !== S.rplane) { S.rplane = pl; $('rplane').value = pl; Z.z = 1; Z.tx = 0; Z.ty = 0; }
+    if (isTouch()) { S.hi = null; toStage(); zoomTo(S.holds[S.sel]); } renderAll(); }
 });
 function rows() { return sortedHolds().map(p => p[0]).filter(h => h.r).map(h => { const pl = S.planes[h.plane]; return { id: h.id, name: h.name, plane: h.plane + 1, cut: !!h.edge, template_size: h.r.tpl ? (h.r.tpl.monster ? 'monster' : h.r.tpl.size) : null, calibre: h.r.tpl ? h.r.tpl.cal : null, width_zone: h.r.tpl ? h.r.tpl.zone : null, length_cm: +f1(h.r.length), width_cm: +f1(h.r.width), angle_AB_deg: +f1(-h.r.angle), view_deg: Math.round(h.r.view), inflation_cm_per_cm_thickness: +h.r.infl.toFixed(2), ...Object.fromEntries(['A', 'B', 'C', 'D'].map(k => [k + '_cm', [+f1(h.r[k][0] - pl.org[0]), +f1(h.r[k][1] - pl.org[1])]])) }; }); }
-async function copy(t, what) { try { await navigator.clipboard.writeText(t); toast(what + ' copied'); } catch { toast('Clipboard not available here'); } }
+async function copy(t, what) { try { await navigator.clipboard.writeText(t); toast(what + ' copié'); } catch { toast('Presse-papiers indisponible ici'); } }
 $('cpJson').onclick = () => copy(JSON.stringify({ grid_step_cm: step(), planes: S.planes.map((p, i) => ({ plane: i + 1, holes: p.G.n, rms_cm: +p.G.rms.toFixed(3), camera_distance_cm: Math.round(p.G.pose.dist), lens_k1: +p.G.k1.toFixed(4) })), holds: rows() }, null, 2), 'JSON');
-$('cpCsv').onclick = () => { const R = rows(); if (!R.length) return toast('No holds yet'); copy(['id,name,plane,cut,template_size,calibre,width_zone,length_cm,width_cm,angle_AB_deg,view_deg,inflation_cm_per_cm_thickness,Ax,Ay,Bx,By,Cx,Cy,Dx,Dy', ...R.map(r => [r.id, '"' + r.name.replace(/"/g, '""') + '"', r.plane, r.cut, r.template_size, r.calibre, r.width_zone, r.length_cm, r.width_cm, r.angle_AB_deg, r.view_deg, r.inflation_cm_per_cm_thickness, ...r.A_cm, ...r.B_cm, ...r.C_cm, ...r.D_cm].join(','))].join('\n'), 'CSV'); };
-for (const id of ['file', 'fileCam', 'filePick']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadSrc(URL.createObjectURL(f)).catch(() => toast('Could not open that photo')); };
-$('sample').onclick = () => loadSrc('wall.jpg').catch(() => toast('Sample photo not available'));
+$('cpCsv').onclick = () => { const R = rows(); if (!R.length) return toast('Aucune prise pour l’instant'); copy(['id,name,plane,cut,template_size,calibre,width_zone,length_cm,width_cm,angle_AB_deg,view_deg,inflation_cm_per_cm_thickness,Ax,Ay,Bx,By,Cx,Cy,Dx,Dy', ...R.map(r => [r.id, '"' + r.name.replace(/"/g, '""') + '"', r.plane, r.cut, r.template_size, r.calibre, r.width_zone, r.length_cm, r.width_cm, r.angle_AB_deg, r.view_deg, r.inflation_cm_per_cm_thickness, ...r.A_cm, ...r.B_cm, ...r.C_cm, ...r.D_cm].join(','))].join('\n'), 'CSV'); };
+for (const id of ['file', 'fileCam', 'filePick']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadSrc(URL.createObjectURL(f)).catch(() => toast('Impossible d’ouvrir cette photo')); };
+$('sample').onclick = () => loadSrc('wall.jpg').catch(() => toast('Photo d’exemple indisponible'));
 $('stage').addEventListener('dragover', e => e.preventDefault());
 $('stage').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) loadSrc(URL.createObjectURL(f)); });
 
