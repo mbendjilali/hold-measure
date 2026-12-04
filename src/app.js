@@ -141,7 +141,7 @@ function autoDetect(undoable = true) {
 }
 const sizeKey = hd => !hd.r || !hd.r.tpl ? 1e9 : hd.r.tpl.monster ? 1e8 + hd.r.length : hd.r.tpl.size * 1000 + hd.r.length;
 const sizeText = hd => { const t = hd.r && hd.r.tpl; if (!t) return '—'; return t.monster ? 'monstre' : (hd.edge ? '≥' : '') + t.size; };
-function sortedHolds() { return S.holds.map((hd, k) => [hd, k]).sort((p, q) => sizeKey(p[0]) - sizeKey(q[0])); }
+function sortedHolds() { return S.holds.map((hd, k) => [hd, k]).sort((p, q) => (p[0].edge - q[0].edge) || (sizeKey(p[0]) - sizeKey(q[0]))); }
 function rectMask(r) { const m = new Uint8Array(S.w * S.h); for (let y = Math.max(0, r[1] | 0); y <= Math.min(S.h - 1, r[3]); y++) for (let x = Math.max(0, r[0] | 0); x <= Math.min(S.w - 1, r[2]); x++) m[y * S.w + x] = 1; return m; }
 function holdAt(x, y) { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= S.w || y >= S.h) return -1; const p = y * S.w + x; for (let i = S.holds.length - 1; i >= 0; i--) if (S.holds[i].mask[p]) return i; return -1; }
 
@@ -320,9 +320,9 @@ function renderList() {
   if (!S.holds.length) { $('list').innerHTML = `<div class="empty">${isTouch() ? 'Aucune prise trouvée. Touchez « Ajouter une prise » pour en entourer une.' : 'Aucune prise pour l’instant. Passez en mode Modifier, puis Détecter toutes les prises ou entourez une prise.'}</div>`; return; }
   const multi = S.planes.length > 1, T = $('tester').checked, open = !isTouch() || S.listOpen;
   const table = `<div class="scroll"><table><thead><tr><th>Prise</th><th title="Taille de gabarit Mistigrip (calibre)">Taille</th><th>Longueur</th><th>Largeur</th>${T ? '<th>Angle</th><th title="Angle entre la ligne de visée et la normale au mur au niveau de la prise">Vue</th><th>Centre</th>' : ''}<th class="edit"></th></tr></thead><tbody>${
-    sortedHolds().map(([hd, k]) => { const r = hd.r, t = r && r.tpl; return `<tr data-k="${k}" class="${k === S.sel ? 'sel' : ''}"><td><span class="sw" style="background:${hd.color}"></span>${esc(hd.name)}${multi && hd.plane >= 0 ? ` <span class="pl" style="background:${PCOL[hd.plane % PCOL.length]}">${hd.plane + 1}</span>` : ''}${hd.edge ? ' <span class="cut" title="Touche le bord de la photo ou d’un panneau : tailles minimales">coupée</span>' : ''}</td>${
+    sortedHolds().map(([hd, k], i, all) => { const r = hd.r, t = r && r.tpl, first = hd.edge && (i === 0 || !all[i - 1][0].edge); return `${first ? `<tr class="cutsep"><td colspan="${T ? 8 : 5}">Coupées par le bord : mesures minimales</td></tr>` : ''}<tr data-k="${k}" class="${[k === S.sel ? 'sel' : '', hd.edge ? 'cutrow' : ''].join(' ')}"><td><span class="sw" style="background:${hd.color}"></span>${esc(hd.name)}${multi && hd.plane >= 0 ? ` <span class="pl" style="background:${PCOL[hd.plane % PCOL.length]}">${hd.plane + 1}</span>` : ''}</td>${
       r ? `<td title="${t ? (t.monster ? 'Plus de 130 cm : sur devis' : `calibre ${t.cal} d’après la longueur${t.zone ? `, +${t.zone} pour la largeur (zone ${t.zone === 1 ? 'orange' : 'verte'})` : ''}`) : ''}"><b>${sizeText(hd)}</b>${T && t && !t.monster && t.zone ? ` <span class="mute">(${t.cal}+${t.zone})</span>` : ''}</td><td>${hd.edge ? '≥' : ''}${fr1(r.length)}</td><td>${hd.edge ? '≥' : ''}${fr1(r.width)}</td>${T ? `<td>${fr1(-r.angle)}°</td><td title="≈ +${fr(r.infl, 2)} cm par cm d’épaisseur">${r.view.toFixed(0)}°</td><td>${fr1(r.cx)} ; ${fr1(r.cy)}</td>` : ''}` : `<td colspan="${T ? 6 : 3}">pas de plan de mur ici</td>`}<td class="edit"><button data-del="${k}" aria-label="Supprimer ${esc(hd.name)}">✕</button></td></tr>`; }).join('')
-  }</tbody></table></div><div class="hint">Classées de la plus petite à la plus grande taille de gabarit (gabarit de calibrage Mistigrip : calibre d’après la longueur, plus 1 ou 2 quand la largeur atteint la zone orange ou verte). Longueur = trait plein, largeur = pointillés, en cm.${T ? ` Angle de AB ; centre = milieu de AB${multi ? ', dans son plan' : ''}. Vue = angle de vue au niveau de la prise.` : ''} Les prises marquées « coupée » dépassent du bord de la photo ou d’un panneau : leurs tailles sont des minimums.</div>`;
+  }</tbody></table></div><div class="hint">Classées de la plus petite à la plus grande taille de gabarit (gabarit de calibrage Mistigrip : calibre d’après la longueur, plus 1 ou 2 quand la largeur atteint la zone orange ou verte). Longueur = trait plein, largeur = pointillés, en cm.${T ? ` Angle de AB ; centre = milieu de AB${multi ? ', dans son plan' : ''}. Vue = angle de vue au niveau de la prise.` : ''} Les prises coupées par le bord de la photo ou d’un panneau sont grisées en fin de liste : leurs tailles sont des minimums.</div>`;
   $('list').innerHTML = isTouch() ? `<details id="listFold"${open ? ' open' : ''}><summary>Liste détaillée</summary>${table}</details>` : table;
   const d = $('listFold'); if (d) d.ontoggle = () => { S.listOpen = d.open; };
 }
@@ -406,10 +406,10 @@ const isTouch = () => document.body.classList.contains('touch');
 const sizeGroup = hd => sizeText(hd);
 const dimmed = hd => S.hi != null && sizeGroup(hd) !== S.hi;
 function renderSizes() {
-  const g = new Map(); for (const [hd] of sortedHolds()) { if (!hd.r) continue; const k = sizeGroup(hd); g.set(k, (g.get(k) || 0) + 1); }
+  const g = new Map(); for (const [hd] of sortedHolds()) { if (!hd.r || hd.edge) continue; const k = sizeGroup(hd); g.set(k, (g.get(k) || 0) + 1); }
   if (S.hi != null && !g.has(S.hi)) S.hi = null;
-  const n = S.holds.length;
-  $('sizes').innerHTML = !n ? '' : `<p class="sz-total"><b>${n} prise${n > 1 ? 's' : ''}</b> · par taille de gabarit</p><div class="chips">${[...g].map(([k, c]) =>
+  const n = S.holds.filter(h => !h.edge).length, nc = S.holds.length - n;
+  $('sizes').innerHTML = !S.holds.length ? '' : `<p class="sz-total"><b>${n} prise${n > 1 ? 's' : ''}</b> · par taille de gabarit${nc ? `<br><span class="mute">+ ${nc} coupée${nc > 1 ? 's' : ''} par le bord de la photo, à reprendre</span>` : ''}</p><div class="chips">${[...g].map(([k, c]) =>
     `<button class="chip${S.hi === k ? ' on' : ''}" data-size="${esc(k)}" aria-pressed="${S.hi === k}"><span>${k === 'monstre' ? 'Monstre' : 'Taille ' + esc(k)}</span><b>× ${c}</b></button>`).join('')}</div><p class="hint">${isTouch() ? 'Touchez' : 'Cliquez sur'} une taille pour voir ces prises sur la photo.</p>`;
 }
 function zoomTo(hd) {
