@@ -10,6 +10,8 @@ S.rect = false; S.view = null;
 // tester / user mode, remembered in this browser
 try { if (localStorage.getItem('holdTester') === '1') $('tester').checked = true; } catch {}
 document.body.classList.toggle('tester', $('tester').checked);
+const syncPro = () => { $('proBtn').classList.toggle('on', $('tester').checked); $('proBtn').setAttribute('aria-pressed', $('tester').checked); };
+$('proBtn').onclick = () => { $('tester').checked = !$('tester').checked; $('tester').onchange(); syncPro(); }; syncPro();
 $('tester').onchange = () => { document.body.classList.toggle('tester', $('tester').checked); try { localStorage.setItem('holdTester', $('tester').checked ? '1' : '0'); } catch {} if (!$('tester').checked && S.tool === 'hole') setTool('select'); renderAll(); };
 
 function toast(t, act) {
@@ -21,6 +23,7 @@ function snap() { S.hist.push({ off: S.off.slice(), manual: S.manual.slice(), ho
 function undo() { const s = S.hist.pop(); if (!s) return toast('Rien à annuler'); const refitNeeded = s.off.length !== S.off.length || s.manual.length !== S.manual.length; S.off = s.off; S.manual = s.manual; S.holds = s.holds; S.sel = s.sel; refitNeeded ? refit() : renderAll(); }
 
 // ---------- loading ----------
+function setAspect(w, h) { const st = $('stage').style; st.aspectRatio = w + ' / ' + h; st.maxWidth = isTouch() ? '' : `calc((100vh - 190px) * ${(w / h).toFixed(4)})`; }
 async function loadSrc(src) { const im = new Image(); im.src = src; await im.decode(); return loadImage(im); }
 // draw the photo (or its cropped part), show the loading wheel over it for at least 0.5 s, then fit the grid and detect holds
 async function loadImage(im, cr) {
@@ -29,7 +32,7 @@ async function loadImage(im, cr) {
   const sc = Math.min(1, MAXD / Math.max(sw, sh)), w = Math.round(sw * sc), h = Math.round(sh * sc);
   S.rect = false; $('rectify').checked = false; S.view = null; S.touchDraw = null;
   for (const c of [cImg, cMask]) { c.width = w; c.height = h; }
-  $('stage').style.aspectRatio = w + ' / ' + h;
+  setAspect(w, h);
   const x = cImg.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, sx, sy, sw, sh, 0, 0, w, h);
   S.img = x.getImageData(0, 0, w, h); S.w = w; S.h = h; S.P = Core.prep({ w, h, data: S.img.data });
   S.holds = []; S.planes = []; S.sel = -1; S.hist = []; S.poly = []; S.hi = null; S.nid = 1; S.off = []; S.manual = []; S.rplane = 0; Z.z = 1; Z.tx = 0; Z.ty = 0;
@@ -247,7 +250,7 @@ function photoOverlay(x, u) {
     holdLabels(x, A, B, C, D, hd, u);
   });
   // selected hold outline while editing or when its panel is open, so it is easy to find
-  if ((S.editing || isTouch()) && !S.touchDraw && S.sel >= 0 && S.holds[S.sel]) { x.strokeStyle = '#fff'; x.lineWidth = 1.6 * u; x.setLineDash([5 * u, 4 * u]); const bb = S.holds[S.sel].bb; x.strokeRect(bb.x0 - 2 * u, bb.y0 - 2 * u, bb.x1 - bb.x0 + 1 + 4 * u, bb.y1 - bb.y0 + 1 + 4 * u); x.setLineDash([]); }
+  if (!S.touchDraw && S.sel >= 0 && S.holds[S.sel]) { x.strokeStyle = '#fff'; x.lineWidth = 1.6 * u; x.setLineDash([5 * u, 4 * u]); const bb = S.holds[S.sel].bb; x.strokeRect(bb.x0 - 2 * u, bb.y0 - 2 * u, bb.x1 - bb.x0 + 1 + 4 * u, bb.y1 - bb.y0 + 1 + 4 * u); x.setLineDash([]); }
   const D = S.drag;
   if (D && !D.pan && D.moved && activeTool() === 'box') { const [a, b, c, d] = D.r; x.strokeStyle = D.erase ? '#ff3b30' : '#e8a33b'; x.lineWidth = 2 * u; x.setLineDash([6 * u, 4 * u]); x.strokeRect(a, b, c - a, d - b); x.setLineDash([]); }
   if (S.poly.length) {
@@ -271,14 +274,14 @@ function rectOverlay(x, u) {
 function scaleBar(x, s, rw) { // s = screen px per rectified-canvas px
   const V = S.view, L = [2, 5, 10, 20, 40, 80, 160].filter(c => c * V.k * s <= 170).pop() || 2, len = L * V.k * s, p0 = [rw - len - 16, 34];
   x.fillStyle = 'rgba(0,0,0,.7)'; x.fillRect(p0[0] - 6, p0[1] - 22, len + 12, 32);
-  x.fillStyle = '#fff'; x.fillRect(p0[0], p0[1], len, 4); x.font = '500 13px Barlow, sans-serif'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText(L + ' cm', p0[0], p0[1] - 6);
+  x.fillStyle = '#fff'; x.fillRect(p0[0], p0[1], len, 4); x.font = '500 13px "JetBrains Mono", ui-monospace, monospace'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText(L + ' cm', p0[0], p0[1] - 6);
 }
 // text along a segment, kept upright, on a dark pill, offset to one side of the line
 function alongLabel(x, P, Q, t, at, side, u) {
   let ang = Math.atan2(Q[1] - P[1], Q[0] - P[0]); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
   const c = [P[0] + (Q[0] - P[0]) * at, P[1] + (Q[1] - P[1]) * at], off = 12 * u * side;
   x.save(); x.translate(c[0] - Math.sin(ang) * off, c[1] + Math.cos(ang) * off); x.rotate(ang);
-  x.font = `600 ${13 * u}px Barlow, sans-serif`; const tw = x.measureText(t).width + 10 * u;
+  x.font = `700 ${12 * u}px "JetBrains Mono", ui-monospace, monospace`; const tw = x.measureText(t).width + 10 * u;
   x.fillStyle = 'rgba(0,0,0,.75)'; x.fillRect(-tw / 2, -9 * u, tw, 18 * u); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 0, u); x.restore();
 }
 function holdLabels(x, A, B, C, D, hd, u) {
@@ -290,7 +293,7 @@ function holdLabels(x, A, B, C, D, hd, u) {
   if (Math.hypot(D[0] - C[0], D[1] - C[1]) > 40 * u) alongLabel(x, C, D, `${ge}${fr1(r.width)} cm`, sCD < 0.5 ? 0.76 : 0.24, 1, u);
   // hold number just past the end of AB opposite the length label
   const L = Math.sqrt(L2), dir = [ab[0] / L, ab[1] / L], end = tAB < 0.5 ? A : B, sg = tAB < 0.5 ? -1 : 1, pos = [end[0] + sg * dir[0] * 14 * u, end[1] + sg * dir[1] * 14 * u];
-  x.font = `600 ${15 * u}px Barlow, sans-serif`; const tw = x.measureText(t).width + 10 * u;
+  x.font = `700 ${14 * u}px "JetBrains Mono", ui-monospace, monospace`; const tw = x.measureText(t).width + 10 * u;
   x.fillStyle = 'rgba(0,0,0,.8)'; x.fillRect(pos[0] - tw / 2, pos[1] - 10 * u, tw, 20 * u); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, pos[0], pos[1] + u);
 }
 function segs(x, A, B, C, D, col, lw, u) {
@@ -335,7 +338,7 @@ function rectView() {
 function warpRect() {
   const V = S.view = rectView(); if (!V) return;
   const { G, X0, Y0, k, W, H, pl } = V;
-  if (cImg.width !== W || cImg.height !== H) { for (const c of [cImg, cMask]) { c.width = W; c.height = H; } $('stage').style.aspectRatio = W + ' / ' + H; }
+  if (cImg.width !== W || cImg.height !== H) { for (const c of [cImg, cMask]) { c.width = W; c.height = H; } setAspect(W, H); }
   const owner = new Int16Array(S.w * S.h).fill(-1); S.holds.forEach((hd, i) => { if (hd.plane !== S.rplane) return; const b = hd.bb; for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (hd.mask[y * S.w + x]) owner[y * S.w + x] = i; });
   const xi = cImg.getContext('2d'), xm = cMask.getContext('2d'), im = xi.createImageData(W, H), mm = xm.createImageData(W, H), d = im.data, md = mm.data, s = S.img.data, reg = pl.region, showM = $('showMask').checked;
   const rgb = S.holds.map(hd => [1, 3, 5].map(j => parseInt(hd.color.slice(j, j + 2), 16)));
@@ -351,7 +354,7 @@ function setRect(on) {
   if (on && S.editing) setEdit(false, true);
   S.rect = on; $('rectify').checked = on; S.poly = []; S.drag = null;
   $('rpl').hidden = !on || S.planes.length < 2;
-  if (!on) { for (const c of [cImg, cMask]) { c.width = S.w; c.height = S.h; } $('stage').style.aspectRatio = S.w + ' / ' + S.h; cImg.getContext('2d').putImageData(S.img, 0, 0); S.view = null; }
+  if (!on) { for (const c of [cImg, cMask]) { c.width = S.w; c.height = S.h; } setAspect(S.w, S.h); cImg.getContext('2d').putImageData(S.img, 0, 0); S.view = null; }
   Z.z = 1; Z.tx = 0; Z.ty = 0; renderAll();
 }
 
@@ -407,7 +410,7 @@ function renderSizes() {
   if (S.hi != null && !g.has(S.hi)) S.hi = null;
   const n = S.holds.length;
   $('sizes').innerHTML = !n ? '' : `<p class="sz-total"><b>${n} prise${n > 1 ? 's' : ''}</b> · par taille de gabarit</p><div class="chips">${[...g].map(([k, c]) =>
-    `<button class="chip${S.hi === k ? ' on' : ''}" data-size="${esc(k)}" aria-pressed="${S.hi === k}"><span>${k === 'monstre' ? 'Monstre' : 'Taille ' + esc(k)}</span><b>× ${c}</b></button>`).join('')}</div><p class="hint">Touchez une taille pour voir ces prises sur la photo.</p>`;
+    `<button class="chip${S.hi === k ? ' on' : ''}" data-size="${esc(k)}" aria-pressed="${S.hi === k}"><span>${k === 'monstre' ? 'Monstre' : 'Taille ' + esc(k)}</span><b>× ${c}</b></button>`).join('')}</div><p class="hint">${isTouch() ? 'Touchez' : 'Cliquez sur'} une taille pour voir ces prises sur la photo.</p>`;
 }
 function zoomTo(hd) {
   if (S.rect || !hd) return; const r = stageR(), b = r.width / cImg.width, bb = hd.bb;
@@ -416,7 +419,7 @@ function zoomTo(hd) {
 }
 const toStage = () => $('stage').scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
 function renderSheet() {
-  const sh = $('sheet'), td = S.touchDraw, hd = S.holds[S.sel], show = isTouch() && !S.rect && (td || hd);
+  const sh = $('sheet'), td = S.touchDraw, hd = S.holds[S.sel], show = !S.rect && !S.editing && (td || hd);
   sh.hidden = !show; document.body.classList.toggle('sheet-open', !!show); if (!show) return;
   requestAnimationFrame(() => document.body.style.setProperty('--sheet-h', sh.offsetHeight + 'px'));
   if (td) {
@@ -433,12 +436,12 @@ function renderSheet() {
     ${hd.edge ? '<p class="sh-warn">Prise coupée par le bord de la photo : ces mesures sont des minimums. Reprenez la photo avec toute la prise.</p>' : ''}` : '<p class="sh-why">Cette prise est en dehors du mur mesuré.</p>'}
     <div class="sh-act"><button data-sh="redraw">Redessiner</button><button data-sh="del" class="danger">Supprimer</button></div>`;
   // keep the hold visible above the panel
-  if (!S.rect && hd.bb) { const sr = stageR(), b = sr.width / cImg.width * Z.z, bottom = sr.top + Z.ty + (hd.bb.y1 + 1) * b, lim = innerHeight - sh.offsetHeight - 12;
+  if (isTouch() && !S.rect && hd.bb) { const sr = stageR(), b = sr.width / cImg.width * Z.z, bottom = sr.top + Z.ty + (hd.bb.y1 + 1) * b, lim = innerHeight - sh.offsetHeight - 12;
     if (bottom > lim) scrollBy({ top: Math.min(bottom - lim, Math.max(0, sr.top + Z.ty + hd.bb.y0 * b - 12)), behavior: calm() ? 'auto' : 'smooth' }); }
 }
 function startTouchDraw(mode) {
   if (!S.planes.length) return toast('Aucune grille trouvée sur cette photo');
-  if (mode === 'add') S.sel = -1; S.touchDraw = { mode }; S.poly = []; S.lasso = false; toStage(); renderAll();
+  if (mode === 'add') S.sel = -1; S.touchDraw = { mode }; S.poly = []; S.lasso = false; if (isTouch()) toStage(); renderAll();
 }
 function touchClose() {
   const td = S.touchDraw, poly = S.poly; S.poly = []; S.lasso = false;
@@ -620,11 +623,14 @@ async function copy(t, what) { try { await navigator.clipboard.writeText(t); toa
 $('cpJson').onclick = () => copy(JSON.stringify({ grid_step_cm: step(), planes: S.planes.map((p, i) => ({ plane: i + 1, holes: p.G.n, rms_cm: +p.G.rms.toFixed(3), camera_distance_cm: Math.round(p.G.pose.dist), lens_k1: +p.G.k1.toFixed(4) })), holds: rows() }, null, 2), 'JSON');
 $('cpCsv').onclick = () => { const R = rows(); if (!R.length) return toast('Aucune prise pour l’instant'); copy(['id,name,plane,cut,template_size,calibre,width_zone,length_cm,width_cm,angle_AB_deg,view_deg,inflation_cm_per_cm_thickness,Ax,Ay,Bx,By,Cx,Cy,Dx,Dy', ...R.map(r => [r.id, '"' + r.name.replace(/"/g, '""') + '"', r.plane, r.cut, r.template_size, r.calibre, r.width_zone, r.length_cm, r.width_cm, r.angle_AB_deg, r.view_deg, r.inflation_cm_per_cm_thickness, ...r.A_cm, ...r.B_cm, ...r.C_cm, ...r.D_cm].join(','))].join('\n'), 'CSV'); };
 $('fileCam').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadSrc(URL.createObjectURL(f)).catch(() => toast('Impossible d’ouvrir cette photo')); };
-for (const id of ['file', 'filePick']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openCrop(f); };
+const CROP_STEP = false; // the crop step (openCrop) is kept but switched off
+const openPhoto = f => CROP_STEP ? openCrop(f) : loadSrc(URL.createObjectURL(f)).catch(() => toast('Impossible d’ouvrir cette photo'));
+for (const id of ['file', 'filePick']) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openPhoto(f); };
 $('sample').onclick = () => loadSrc('wall.jpg').catch(() => toast('Photo d’exemple indisponible'));
 $('stage').addEventListener('dragover', e => e.preventDefault());
-$('stage').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) openCrop(f); });
+$('stage').addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) openPhoto(f); });
 
+if (!isTouch()) document.querySelector('.side').prepend($('sheet'));
 renderAll();
 startGuide();
 }
