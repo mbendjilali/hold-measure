@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hold length and width</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a precise lab tool, quiet and exact.
+   IDEA: a setter's sheet pinned to the wall: one photo that can be flattened onto the wall plane, and a measured list.
+   PICTURE: the live photo with grid, masks and length/width segments; a switch flattens it onto the wall.
+   COLOUR and TYPE: wall grey ground, hold orange accent, hold green for the grid; Barlow + Barlow Condensed.
+   LAYOUT: photo left with tools on top, measured list at right; stacks under 900px. Tester controls hidden in user mode. */
+:root{color-scheme:light dark;--bg:light-dark(#eceeef,#15171a);--panel:light-dark(#ffffff,#1e2125);--ink:light-dark(#16181b,#e9ebee);--mute:light-dark(#5d646c,#9aa2ab);--line:light-dark(#d3d7db,#30353b);--acc:#ff5a1f;--grid:#3fae2a;--warn:#c62828}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4vw,44px)}h2{font-size:22px;margin-bottom:10px}
+.wrap{max-width:1480px;margin:0 auto;padding:clamp(16px,3vw,36px) max(3vw,14px)}
+header p{color:var(--mute);margin:6px 0 18px;max-width:70ch}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+button,.file{font:500 15px Barlow,sans-serif;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+button:hover,.file:hover{border-color:var(--mute)}
+button:focus-visible,input:focus-visible,.file:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.sw2{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--mute);cursor:pointer;user-select:none;min-height:40px}
+.sw2 input{position:absolute;opacity:0;width:1px;height:1px}
+.sw2 .tr{width:40px;height:22px;border-radius:11px;background:var(--line);position:relative;transition:background .15s;flex:none}
+.sw2 .tr::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+.sw2 input:checked+.tr{background:var(--acc)}.sw2 input:checked+.tr::after{transform:translateX(18px)}
+.sw2 input:focus-visible+.tr{outline:2px solid var(--acc);outline-offset:2px}
+.sw2 b{color:var(--ink);font-weight:500}
+@media(prefers-reduced-motion:reduce){.sw2 .tr,.sw2 .tr::after{transition:none}}
+body:not(.tester) .tester{display:none!important}
+[hidden]{display:none!important}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+details.note summary{cursor:pointer;color:var(--ink);font-weight:500}
+.sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+label.chk{display:inline-flex;gap:6px;align-items:center;font-size:15px;color:var(--mute)}
+.stage{position:relative;width:100%;border-radius:6px;overflow:hidden;background:#000;touch-action:none;overscroll-behavior:contain}
+.stage .view{position:absolute;inset:0;transform-origin:0 0}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.view.px canvas{image-rendering:pixelated}
+.zoom{position:absolute;right:8px;bottom:8px;display:flex;gap:4px;align-items:center;background:rgba(0,0,0,.62);border-radius:8px;padding:4px}
+.zoom button{min-height:30px;padding:0 10px;font-size:14px;background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+.zoom span{color:#fff;font-size:13px;min-width:46px;text-align:center;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:8px 0 0 8px}.seg button+button{margin-left:-1px;border-radius:0 8px 8px 0}
+.seg button.on.er{background:var(--warn);border-color:var(--warn)}
+button:disabled{opacity:.45;cursor:default}
+.etools{padding:8px;margin:-2px 0 10px;border-radius:8px;background:light-dark(#fff1ea,#2a1f19);border:1px solid light-dark(#ffd2bf,#4a3024)}
+.etools .tools{margin:0}
+label.rng{display:inline-flex;gap:8px;align-items:center;font-size:15px;color:var(--mute)}label.rng input{width:110px;accent-color:var(--acc)}
+body:not(.editing) .edit{display:none!important}
+.hint{font-size:14px;color:var(--mute);margin-top:8px}
+.hint kbd{font:600 12px Barlow,sans-serif;border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+.side{display:grid;gap:16px}
+.stat{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15px}
+.stat b{font-weight:600;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mute)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:15px}
+.row input[type=number]{width:80px;font:16px Barlow;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row input[type=range]{flex:1;min-width:120px;accent-color:var(--acc)}
+.scroll{overflow-x:auto}
+.rhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.rhead h2{margin-bottom:10px}
+select{font:16px Barlow;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.pl{display:inline-block;font-size:12px;font-weight:600;border-radius:4px;padding:0 4px;margin-left:4px;color:#111}
+.plrow{display:flex;gap:8px;align-items:baseline;border-top:1px solid var(--line);padding:6px 0;font-size:15px;flex-wrap:wrap}.plrow:first-child{border-top:0}.plrow b{font-variant-numeric:tabular-nums}.plrow span{color:var(--mute)}
+.bad{color:var(--warn)!important;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:right;font-weight:500;color:var(--mute);font-size:13px;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr.sel td{background:light-dark(#fff1ea,#33231b)}
+tr{cursor:pointer}
+.mute{color:var(--mute);font-size:13px}
+.cut{font-size:12px;font-weight:600;color:var(--warn);border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:4px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+td button{min-height:30px;padding:0 8px;font-size:13px}
+.empty{color:var(--mute);font-size:15px;padding:10px 0}
+.note{font-size:14px;color:var(--mute);margin-top:12px;max-width:90ch}.note p{margin:8px 0 0}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="top"><h1>Length and width of climbing holds</h1>
+  <label class="sw2" title="Tester mode shows the tuning parameters"><span>User</span><input type="checkbox" id="tester" role="switch"><span class="tr"></span><span>Tester</span></label></div>
+  <p>The wall's 20&nbsp;cm hole grid fixes a homography from the photo to each wall plane (one per panel when the photo shows several). Each hold's pixels are mapped onto that plane. <b>Length</b> is the longest segment AB between two of its pixels. <b>Width</b> is the longest segment CD perpendicular to AB, with C and D also in the hold. Everything runs in your browser.</p>
+</header>
+
+<div class="main">
+  <section class="card">
+    <div class="tools">
+      <label class="sw2" title="Turn on to fix hold outlines (E)"><span>View</span><input type="checkbox" id="editSw" role="switch"><span class="tr"></span><span>Edit</span></label>
+      <span class="sep"></span>
+      <label class="file">Open photo<input id="file" type="file" accept="image/*"></label>
+      <span class="sep"></span>
+      <label class="chk"><input type="checkbox" id="showMask" checked> masks</label>
+      <label class="chk tester"><input type="checkbox" id="showGrid" checked> grid</label>
+      <span class="sep"></span>
+      <label class="sw2" title="Flatten the photo onto the wall plane (R)"><span>Photo</span><input type="checkbox" id="rectify" role="switch"><span class="tr"></span><span>Rectified</span></label>
+      <label class="chk" id="rpl" hidden>plane <select id="rplane"></select></label>
+    </div>
+    <div class="etools edit"><div class="tools">
+      <button id="tSelect" class="on" title="Click a hold to select it, drag to move the view (V)">Select</button>
+      <button id="tOutline" title="Drag around the hold to outline it; click to select (L)">Outline</button>
+      <button id="tBox" title="Drag a box around a hold; the hold is found inside it. Click to select (M)">Box</button>
+      <button id="tHole" class="tester" title="Click to add a hole, click a hole to exclude it (H)">Edit holes</button>
+      <span class="sep"></span>
+      <span class="seg" role="group" aria-label="Outline and box action"><button id="opAdd" class="on" title="Add to the selected hold, or make a new one when none is selected (X swaps)">Add</button><button id="opErase" class="er" title="Erase from the selected hold (X swaps, or hold Alt)">Erase</button></span>
+      <span class="sep"></span>
+      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="delHold" title="Delete the selected hold (Del)" disabled>Delete hold</button>
+    </div></div>
+    <div class="stage" id="stage"><div class="view" id="view"><canvas id="cImg"></canvas><canvas id="cMask"></canvas></div><canvas id="cDraw"></canvas>
+      <div class="zoom"><button id="zOut" aria-label="Zoom out">−</button><span id="zv">100%</span><button id="zIn" aria-label="Zoom in">+</button><button id="zFit" title="Fit the whole photo (0)">Fit</button></div></div>
+    <div class="hint" id="hint"></div>
+    <details class="note"><summary>How the measurements work</summary>
+    <p>Template size follows the Mistigrip calibre gauge (11/2025): the hold is laid with its longest length on the axis and its widest end on the base line. Holds fitting the arcs of radius 4, 7.5 and 10.5 cm are calibres 1 to 3, those fitting the base box calibre 4, and longer ones take the calibre of the first line their length reaches (22.7, 39.7, 54.7, 69.2, 84.7, 99.7, 114.7, 129.4 cm). Reaching the orange zone (beyond 12.25 cm from the axis) adds 1, the green zone adds 2. Holds over 130 cm are monsters, priced on quote. Coordinates are in cm, with x along the grid rows, y downward, and the origin at the top-left fitted hole of each plane. Angles of AB are measured counter-clockwise from the grid rows. Pixels are taken at their centres, and width is searched in slices one pixel thick perpendicular to AB. Measurements come from each hold's visible silhouette. Parts of a hold that stand off the wall are projected outward (parallax): the View column gives the angle between the line of sight and the wall's normal at each hold, and a hold seen at angle θ comes out about tan θ cm too large for every cm of thickness along its outline. Tracing only the line where the hold meets the wall, with the Outline tool in Edit mode while holding Shift to close it (so it is kept as drawn rather than fitted to the hold’s edge), gives the true footprint. Camera pose comes from the grid; when the photo is nearly frontal the focal length cannot be recovered and a typical phone value is assumed.</p></details>
+  </section>
+
+  <aside class="side">
+    <section class="card">
+      <h2>Wall planes</h2>
+      <div id="gstat"></div>
+      <div class="row tester"><span>Grid step</span><input type="number" id="step" value="20" min="1" step="0.5"> cm</div>
+      <div class="row tester"><span>Hole contrast</span><input type="range" id="contrast" min="6" max="50" value="6" aria-label="Hole contrast, leftmost is automatic"><b id="cv">auto</b></div>
+    </section>
+    <section class="card">
+      <h2>Holds</h2>
+      <div id="list"></div>
+      <div class="row edit"><button id="auto" class="pri" title="Detect every hold again; replaces your edits">Detect all holds</button><label class="chk tester"><input type="checkbox" id="split" checked> split touching holds</label></div>
+      <div class="row tester"><span>Wall tolerance</span><input type="range" id="wtol" min="0.5" max="1.8" step="0.05" value="0.85"><b id="wv">0.85</b></div>
+      <div class="hint tester">Splitting separates holds of different colour, strongly coloured holds joined by a duller strip, and holds joined by a narrow neck. How closely a pixel must match the wall to count as wall: Lower it if parts of a hold go missing, raise it if wall sticks to a hold, then detect again or redraw a box.</div>
+      <div class="row"><button id="cpCsv" class="tester">Copy CSV</button><button id="cpJson" class="tester">Copy JSON</button><button id="clear" class="edit">Clear all</button></div>
+    </section>
+  </aside>
+</div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/*CORE*/
+</script>
+<script>
+/*APP*/
+</script>
+</body>
+</html>
